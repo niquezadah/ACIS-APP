@@ -104,7 +104,9 @@ public class Accounts {
     @PutMapping("/{id}/access") @Transactional public void access(@RequestHeader("Authorization") String h,@PathVariable UUID id,@RequestBody Access a) {
         if(admin(h).id().equals(id) || !List.of("Cliente","Técnico","Jefatura","Administrador").contains(a.role())) throw new ResponseStatusException(BAD_REQUEST);
         String scope=a.scope()==null?"":a.scope().trim();
-        if(!scope.isEmpty()) { try { UUID.fromString(scope); } catch(IllegalArgumentException e) { throw new ResponseStatusException(BAD_REQUEST); } }
+        boolean scoped=List.of("Cliente","Técnico").contains(a.role());
+        if(scoped!=!scope.isEmpty()) throw new ResponseStatusException(BAD_REQUEST);
+        if(scoped) { try { UUID.fromString(scope); } catch(IllegalArgumentException e) { throw new ResponseStatusException(BAD_REQUEST); } }
         if(db.update("update accounts set role=?,scope=? where id=?",a.role(),scope,id)!=1) throw new ResponseStatusException(NOT_FOUND);
         db.update("delete from sessions where account_id=?",id);
     }

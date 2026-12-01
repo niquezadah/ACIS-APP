@@ -1,4 +1,6 @@
 /.gradle/
+/.gradle-user-home/
+/.m2-cache/
 /.idea/
 /local.properties
 **/build/

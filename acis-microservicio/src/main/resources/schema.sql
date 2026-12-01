@@ -21,7 +21,18 @@ CREATE TABLE IF NOT EXISTS changes (
  revision BIGINT NOT NULL, action VARCHAR(30) NOT NULL, recorded_at BIGINT NOT NULL
 );
 ALTER TABLE changes ADD COLUMN IF NOT EXISTS actor_name VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE changes ADD COLUMN IF NOT EXISTS operation_kind VARCHAR(12);
+ALTER TABLE changes ADD COLUMN IF NOT EXISTS request_hash VARCHAR(64);
+ALTER TABLE changes ADD COLUMN IF NOT EXISTS response_json TEXT;
+CREATE TABLE IF NOT EXISTS operation_lock (id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS equipment (
  id UUID PRIMARY KEY, site UUID NOT NULL REFERENCES catalog_entries(id),
  name VARCHAR(140) NOT NULL, location VARCHAR(180) NOT NULL, active BOOLEAN NOT NULL, UNIQUE(site,name)
 );
+CREATE TABLE IF NOT EXISTS equipment_names (
+ equipment_id UUID NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+ name VARCHAR(140) NOT NULL, PRIMARY KEY(equipment_id,name)
+);
+INSERT INTO equipment_names(equipment_id,name)
+ SELECT e.id,e.name FROM equipment e
+ WHERE NOT EXISTS (SELECT 1 FROM equipment_names n WHERE n.equipment_id=e.id AND n.name=e.name);
