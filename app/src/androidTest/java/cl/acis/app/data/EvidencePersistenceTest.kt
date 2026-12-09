@@ -1,5 +1,7 @@
 package cl.acis.app.data
 
+import cl.acis.app.data.local.EvidenceStore
+import cl.acis.app.data.local.LocalOrderRepository
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color

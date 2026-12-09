@@ -1,4 +1,4 @@
-package cl.acis.app.connected
+package cl.acis.app.util
 
 import cl.acis.app.model.*
 

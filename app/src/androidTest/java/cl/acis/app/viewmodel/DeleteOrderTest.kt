@@ -3,7 +3,7 @@ package cl.acis.app.viewmodel
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import cl.acis.app.data.EvidenceStore
+import cl.acis.app.data.local.EvidenceStore
 import cl.acis.app.data.OrderRepository
 import cl.acis.app.model.Order
 import java.util.concurrent.CountDownLatch

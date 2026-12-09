@@ -21,12 +21,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class FieldStore(
+internal class FieldStore(
     private val context: Context,
-    val session: Session,
-    val network: Network,
+    override val session: Session,
+    network: Network,
     private val schedule: (Context, String) -> Unit
-) : OrderRepository {
+) : OrderRepository, FieldSynchronization {
     private val api = network.field
     private val partition = with(session.profile) { UUID.nameUUIDFromBytes("$id|$role|$scope".toByteArray()).toString() }
     private val database = FieldDatabase(context, partition)
@@ -35,12 +35,16 @@ class FieldStore(
     private val synchronizer = FieldSync(api, database, photos, technician)
     private val lock = locks.computeIfAbsent(partition) { Mutex() }
     val catalogs: CatalogRepository = RemoteCatalogRepository(api)
+    internal val accounts = AccountRepository(network.accounts)
+    internal val equipment: EquipmentRepository = RemoteEquipmentRepository(api)
+
+    internal suspend fun history(id: Long) = api.history(id)
 
     override suspend fun all(): List<Order> = serial { database.orders() }
 
     override suspend fun savedSnapshot(order: Order, id: Long): Order = serial { database.order(id) }
 
-    suspend fun pending(): Int = serial { database.pendingCount() }
+    override suspend fun pending(): Int = serial { database.pendingCount() }
 
     override suspend fun save(order: Order): Long = serial {
         val plan = Plan(
@@ -74,9 +78,9 @@ class FieldStore(
         database.deleteVisit(id)
     }
 
-    suspend fun sync() = serial { synchronizer.sync() }
+    override suspend fun sync() = serial { synchronizer.sync() }
 
-    suspend fun exportAndResolve(id: Long, uri: Uri) = serial {
+    override suspend fun exportAndResolve(id: Long, uri: Uri) = serial {
         synchronizer.exportAndResolve(id) { checkNotNull(context.contentResolver.openOutputStream(uri)) }
     }
 

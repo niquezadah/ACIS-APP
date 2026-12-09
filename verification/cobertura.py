@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"app/src/main/java"
 REPORT=ROOT/"app/build/reports/coverage/test/debug/report.xml"
 APP_PACKAGE="cl/acis/app/"
-LOGIC_PACKAGES={"model", "data", "repository", "viewmodel", "connected"}
+LOGIC_PACKAGES={"model", "data", "repository", "viewmodel", "connected", "util"}
 
 def measure():
     report=ET.parse(REPORT)

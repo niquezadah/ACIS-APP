@@ -9,22 +9,23 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import cl.acis.app.connected.EquipmentPicker
-import cl.acis.app.data.remote.FieldApi
-import cl.acis.app.connected.WeatherNotice
-import cl.acis.app.connected.locateAddress
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.acis.app.viewmodel.OrderFormViewModel
 import cl.acis.app.viewmodel.CatalogState
 import cl.acis.app.viewmodel.CatalogViewModel
+import cl.acis.app.viewmodel.EquipmentViewModel
+import cl.acis.app.viewmodel.ForecastViewModel
 import cl.acis.app.viewmodel.OrderListState
 import cl.acis.app.ui.components.Choice
+import cl.acis.app.ui.components.CatalogSelector
+import cl.acis.app.ui.components.CatalogReadError
+import cl.acis.app.ui.components.EquipmentPicker
+import cl.acis.app.ui.components.WeatherNotice
 import cl.acis.app.ui.components.ControlShape
 import cl.acis.app.ui.components.Field
 import cl.acis.app.ui.components.Info
@@ -37,7 +38,8 @@ internal fun OrderForm(
     vm: OrderFormViewModel,
     c: CatalogState,
     catalogVm: CatalogViewModel,
-    api: FieldApi,
+    equipment: EquipmentViewModel,
+    forecast: ForecastViewModel,
     onManage: (String) -> Unit,
     done: (Long) -> Unit
 ) {
@@ -52,26 +54,10 @@ internal fun OrderForm(
     val addressSite = o.siteId
     val needsCoordinates =
         addressSite != null && o.address.isNotBlank() && (o.latitude.isBlank() || o.longitude.isBlank())
-    val context = LocalContext.current
     val focus = LocalFocusManager.current
     val feedback = remember { BringIntoViewRequester() }
-    var locating by remember(addressSite, o.address) { mutableStateOf(needsCoordinates) }
-    var locationAttempt by remember(addressSite, o.address) { mutableIntStateOf(0) }
-    LaunchedEffect(addressSite, o.address, locationAttempt) {
-        if (!needsCoordinates) return@LaunchedEffect
-        try {
-            locateAddress(context, o.address)?.let {
-                vm.locateDraftSite(
-                    addressSite,
-                    o.address,
-                    it.latitude,
-                    it.longitude
-                )
-            }
-        } finally {
-            locating = false
-        }
-    }
+    val locating = needsCoordinates && form.locating
+    LaunchedEffect(addressSite, o.address, o.id, o.creationKey) { vm.lookUpSite() }
     Page(
         if (o.id == 0L) "Nueva orden" else "Editar orden",
         "Selecciona un local y un técnico registrados para esta visita."
@@ -114,7 +100,7 @@ internal fun OrderForm(
             Info("Cliente o empresa", selectedSite.client)
         }
         EquipmentPicker(
-            api,
+            equipment,
             selectedSite?.id,
             o.equipment,
             form.errors["equipment"],
@@ -138,14 +124,11 @@ internal fun OrderForm(
                 if (locating) "Buscando la ubicación del local…" else "No pudimos ubicar la dirección para consultar el pronóstico.",
                 style = MaterialTheme.typography.bodySmall
             )
-            if (!locating && o.address.isNotBlank()) TextButton(onClick = {
-                locating = true
-                locationAttempt++
-            }, enabled = !s.busy) {
+            if (!locating && o.address.isNotBlank()) TextButton(onClick = vm::lookUpSite, enabled = !s.busy) {
                 Text("Reintentar ubicación")
             }
         }
-        WeatherNotice(o)
+        WeatherNotice(o, forecast)
         CatalogSelector(
             "Técnico asignado",
             o.technicianId,

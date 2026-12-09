@@ -1,5 +1,7 @@
 package cl.acis.app.data
 
+import cl.acis.app.data.local.LocalOrderRepository
+import cl.acis.app.data.local.LocalCatalogRepository
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper

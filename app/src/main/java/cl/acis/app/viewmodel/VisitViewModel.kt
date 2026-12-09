@@ -4,11 +4,14 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.acis.app.data.EvidenceStore
+import cl.acis.app.data.local.EvidenceStore
+import cl.acis.app.data.local.VisitLocation
 import cl.acis.app.model.Order
 import cl.acis.app.model.Rules
 import cl.acis.app.model.Stage
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -17,15 +20,21 @@ import kotlinx.coroutines.launch
 internal class VisitViewModel(
     private val session: OrderSession,
     private val evidenceStore: EvidenceStore,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val readLocation: suspend () -> VisitLocation = { VisitLocation.Disabled }
 ) : ViewModel() {
     val draft = savedState.getStateFlow("draft", Order())
     private val validation = MutableStateFlow<Map<String, String>>(emptyMap())
     val errors = validation.asStateFlow()
+    private val locating = MutableStateFlow(false)
+    val locationInProgress = locating.asStateFlow()
+    private var locationRequest: Job? = null
+    private var locationAttempt = 0
     private var draftSession = 0
     private var leaving = false
 
     fun open(order: Order) {
+        cancelLocation()
         draftSession++
         change(order)
     }
@@ -36,6 +45,48 @@ internal class VisitViewModel(
     }
 
     fun notify(message: String) = session.showMessage(message)
+
+    fun locate() {
+        if (locating.value) return
+        val generation = draftSession
+        val attempt = ++locationAttempt
+        locating.value = true
+        locationRequest = viewModelScope.launch {
+            try {
+                val result = readLocation()
+                if (generation != draftSession) return@launch
+                when (result) {
+                    is VisitLocation.Found -> change(
+                        draft.value.copy(location = String.format(
+                            Locale.US, "%.5f, %.5f · ±%.0f m",
+                            result.latitude, result.longitude, result.accuracy
+                        ))
+                    )
+                    VisitLocation.Disabled -> notify("Activa la ubicación del teléfono y vuelve a intentarlo.")
+                    VisitLocation.TimedOut -> notify("No fue posible obtener la ubicación. Puedes guardar y reintentar después.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                notify("No se pudo acceder a la ubicación.")
+            } finally {
+                if (locationAttempt == attempt) locating.value = false
+            }
+        }
+    }
+
+    fun cancelLocation() {
+        locationAttempt++
+        locationRequest?.cancel()
+        locating.value = false
+    }
+
+    fun prepareCapture() = evidenceStore.prepareCapture(draft.value.id)
+
+    fun discardCapture(path: String) {
+        if (path.isBlank()) return
+        viewModelScope.launch { evidenceStore.discard(listOf(path)) }
+    }
 
     fun addPhoto(path: String) {
         val order = draft.value

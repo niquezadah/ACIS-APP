@@ -1,4 +1,4 @@
-package cl.acis.app.connected
+package cl.acis.app.data.local
 
 import android.content.Context
 import android.location.Address

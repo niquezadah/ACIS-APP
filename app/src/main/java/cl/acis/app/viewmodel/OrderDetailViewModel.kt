@@ -2,7 +2,7 @@ package cl.acis.app.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.acis.app.data.EvidenceStore
+import cl.acis.app.data.local.EvidenceStore
 import cl.acis.app.model.Order
 import cl.acis.app.model.Rules
 import cl.acis.app.model.Stage

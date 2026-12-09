@@ -12,13 +12,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cl.acis.app.R
-import cl.acis.app.data.remote.FieldApi
-import cl.acis.app.connected.History
-import cl.acis.app.connected.WeatherNotice
 import cl.acis.app.model.Order
 import cl.acis.app.model.Stage
 import cl.acis.app.model.serviceDeadline
 import cl.acis.app.viewmodel.OrderDetailViewModel
+import cl.acis.app.viewmodel.ForecastViewModel
+import cl.acis.app.viewmodel.OrderHistoryViewModel
 import cl.acis.app.viewmodel.OrderListState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,17 +26,22 @@ import cl.acis.app.ui.components.ActionIcon
 import cl.acis.app.ui.components.ControlShape
 import cl.acis.app.ui.components.CoordinateInfo
 import cl.acis.app.ui.components.Info
+import cl.acis.app.ui.components.OrderHistory
 import cl.acis.app.ui.components.Page
 import cl.acis.app.ui.components.Photos
+import cl.acis.app.ui.components.WeatherNotice
+
+internal enum class DetailAction { EDIT, VISIT, CONFIRM }
 
 @Composable
 internal fun OrderDetail(
     o: Order,
     s: OrderListState,
     vm: OrderDetailViewModel,
-    api: FieldApi,
+    history: OrderHistoryViewModel,
+    forecast: ForecastViewModel,
     onDeleted: () -> Unit,
-    open: (String) -> Unit
+    open: (DetailAction) -> Unit
 ) {
     var confirmDelete by rememberSaveable(o.id) { mutableStateOf(false) }
     if (confirmDelete && s.role == "Jefatura") AlertDialog(
@@ -70,10 +74,10 @@ internal fun OrderDetail(
     )
     Page("OT ${o.id.toString().padStart(4, '0')}", o.site) {
         OrderTimeline(o.stage)
-        History(api, o.id, o.serverRevision)
+        OrderHistory(history, o.id, o.serverRevision)
         Info("Visita programada", o.scheduled)
         if (o.created > 0) Info("Plazo de atención", serviceDeadline(o, System.currentTimeMillis()))
-        if (s.role == "Técnico" || s.role == "Jefatura") WeatherNotice(o)
+        if (s.role == "Técnico" || s.role == "Jefatura") WeatherNotice(o, forecast)
         Info("Equipo", o.equipment)
         Info("Dirección", o.address)
         Info(
@@ -114,14 +118,14 @@ internal fun OrderDetail(
 
             Stage.ACTIVE -> Button(
                 shape = ControlShape,
-                onClick = { open("visit") },
+                onClick = { open(DetailAction.VISIT) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Registrar intervención") }
 
             else -> Unit
         }
         if (s.role == "Jefatura" && o.stage == Stage.ASSIGNED) OutlinedButton(
-            onClick = { open("new") },
+            onClick = { open(DetailAction.EDIT) },
             shape = ControlShape
         ) { Text("Editar o reagendar orden") }
         if (s.role == "Jefatura") Button(
@@ -149,7 +153,7 @@ internal fun OrderDetail(
             } else if (s.role == "Cliente") {
                 Button(
                     shape = ControlShape,
-                    onClick = { open("confirm") },
+                    onClick = { open(DetailAction.CONFIRM) },
                     enabled = !s.busy,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Revisar y confirmar trabajo") }

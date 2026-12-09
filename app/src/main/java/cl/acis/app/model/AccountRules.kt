@@ -1,4 +1,4 @@
-package cl.acis.app.connected
+package cl.acis.app.model
 
 internal fun accountError(mode:String,email:String,password:String,name:String,recovery:String):String=when {
     !Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+").matches(email.trim()) -> "Ingresa un correo válido."

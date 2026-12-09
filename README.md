@@ -59,13 +59,15 @@ Las solicitudes privadas llevan el token de sesión. Administración concede per
 
 | Carpeta | Qué contiene |
 | --- | --- |
-| `app/src/main/java/cl/acis/app/ui` | Pantallas de órdenes, catálogos y navegación de la app. |
-| `app/src/main/java/cl/acis/app/ui/components` | Campos, selectores y componentes de evidencia compartidos entre pantallas. |
-| `app/src/main/java/cl/acis/app/viewmodel` | Estado y acciones del listado, formulario, detalle, visita y confirmación, más el estado compartido de las órdenes. |
-| `app/src/main/java/cl/acis/app/model` | Datos y reglas de órdenes, etapas y catálogos. |
-| `app/src/main/java/cl/acis/app/data` | Contratos de repositorios, copias SQLite y archivos de evidencia en `local/`, APIs y sus formatos en `remote/`. |
-| `app/src/main/java/cl/acis/app/repository` | Guardado de órdenes y catálogos, y envío de los cambios pendientes al servidor. |
-| `app/src/main/java/cl/acis/app/connected` | Inicio de sesión, funciones de cuenta y trabajo en segundo plano. |
+| `app/src/main/java/cl/acis/app/navigation` | Entrada a las pantallas, rutas y comportamiento al volver. |
+| `app/src/main/java/cl/acis/app/ui` | Pantallas de órdenes, visitas y catálogos. Las de inicio de sesión y perfil están en `ui/account`. |
+| `app/src/main/java/cl/acis/app/ui/components` | Barra superior, campos, selectores, historial y otros componentes compartidos. |
+| `app/src/main/java/cl/acis/app/viewmodel` | Estado y acciones de las pantallas, validación de formularios y coordinación de la sesión. |
+| `app/src/main/java/cl/acis/app/model` | Datos y reglas de cuentas, órdenes, etapas y catálogos. |
+| `app/src/main/java/cl/acis/app/data` | Contratos de repositorios. En `local/` están SQLite, el almacenamiento de sesión y los archivos. En `remote/` están las APIs y sus formatos. |
+| `app/src/main/java/cl/acis/app/repository` | Acceso a cuentas, órdenes, catálogos, equipos y clima, y sincronización de los cambios pendientes. |
+| `app/src/main/java/cl/acis/app/connected` | Trabajo en segundo plano. WorkManager usa el nombre de esta clase para recuperar los envíos ya programados. |
+| `app/src/main/java/cl/acis/app/util` | Generación del informe CSV. |
 | `backend/cuentas` | Servicio de usuarios, sesiones y permisos. |
 | `backend/acis-microservicio` | Servicio de órdenes desarrollado por Claudio y ampliado para esta entrega. |
 

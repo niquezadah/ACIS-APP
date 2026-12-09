@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cl.acis.app.connected.ReportButton
+import cl.acis.app.ui.components.ReportButton
 import cl.acis.app.model.Stage
 import cl.acis.app.model.ordersByPriority
 import cl.acis.app.viewmodel.OrderListViewModel

@@ -4,12 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.acis.app.data.CatalogRepository
+import cl.acis.app.data.local.AddressCoordinates
 import cl.acis.app.model.CatalogRules
 import cl.acis.app.model.Order
 import cl.acis.app.model.Rules
 import cl.acis.app.model.Stage
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -19,21 +21,28 @@ import retrofit2.HttpException
 internal data class OrderFormState(
     val errors: Map<String, String> = emptyMap(),
     val saving: Boolean = false,
-    val saveError: String? = null
+    val saveError: String? = null,
+    val locating: Boolean = true
 )
 
 internal class OrderFormViewModel(
     private val session: OrderSession,
     private val catalogRepository: CatalogRepository,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val locateAddress: suspend (String) -> AddressCoordinates? = { null }
 ) : ViewModel() {
     val draft = savedState.getStateFlow("draft", Order())
     private val mutable = MutableStateFlow(OrderFormState())
     val state = mutable.asStateFlow()
+    private var lookup: Job? = null
 
     fun change(order: Order) {
+        val previous = draft.value
+        val changedAddress = previous.siteId != order.siteId || previous.address != order.address ||
+            previous.id != order.id || previous.creationKey != order.creationKey
+        if (changedAddress) lookup?.cancel()
         savedState["draft"] = order
-        mutable.update { it.copy(errors = emptyMap(), saveError = null) }
+        mutable.update { it.copy(errors = emptyMap(), saveError = null, locating = changedAddress || it.locating) }
     }
 
     fun selectEquipment(siteId: String, name: String) {
@@ -43,10 +52,30 @@ internal class OrderFormViewModel(
         mutable.update { it.copy(errors = it.errors - "equipment", saveError = null) }
     }
 
-    fun locateDraftSite(siteId: String, address: String, latitude: Double, longitude: Double) {
+    fun lookUpSite() {
         val order = draft.value
-        if (order.siteId != siteId || order.address != address) return
-        savedState["draft"] = order.copy(latitude = latitude.toString(), longitude = longitude.toString())
+        if (order.siteId == null || order.address.isBlank() ||
+            (order.latitude.isNotBlank() && order.longitude.isNotBlank()) || lookup?.isActive == true
+        ) return
+
+        mutable.update { it.copy(locating = true) }
+        lookup = viewModelScope.launch {
+            try {
+                val coordinates = locateAddress(order.address) ?: return@launch
+                val current = draft.value
+                if (current.siteId == order.siteId && current.address == order.address) {
+                    savedState["draft"] = current.copy(
+                        latitude = coordinates.latitude.toString(),
+                        longitude = coordinates.longitude.toString()
+                    )
+                }
+            } finally {
+                val current = draft.value
+                if (current.siteId == order.siteId && current.address == order.address) {
+                    mutable.update { it.copy(locating = false) }
+                }
+            }
+        }
     }
 
     fun saveNew(onSaved: (Long) -> Unit) {
@@ -65,7 +94,7 @@ internal class OrderFormViewModel(
         }
         viewModelScope.launch {
             session.whileIdle {
-                mutable.value = OrderFormState(saving = true)
+                mutable.update { it.copy(errors = emptyMap(), saving = true, saveError = null) }
                 try {
                     val catalog = catalogRepository.read()
                     val selection = CatalogRules.selection(order, catalog)

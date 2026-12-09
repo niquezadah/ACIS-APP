@@ -1,6 +1,8 @@
 package cl.acis.app.data.remote
 
-import cl.acis.app.data.LocalOrderRepository
+import cl.acis.app.repository.OrderSyncCoordinator
+import cl.acis.app.repository.OrderSyncResult
+import cl.acis.app.data.local.LocalOrderRepository
 import cl.acis.app.model.Order
 import cl.acis.app.model.Stage
 import java.util.UUID

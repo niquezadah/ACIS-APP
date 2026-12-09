@@ -1,7 +1,10 @@
-package cl.acis.app.data.remote
+package cl.acis.app.repository
 
 import cl.acis.app.data.OrderSyncStore
 import cl.acis.app.data.PendingSyncKind
+import cl.acis.app.data.remote.OrderApi
+import cl.acis.app.data.remote.OrderRequestDto
+import cl.acis.app.data.remote.toRemoteOrder
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import java.io.IOException
