@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cl.acis.app.R
-import cl.acis.app.connected.FieldApi
+import cl.acis.app.data.remote.FieldApi
 import cl.acis.app.connected.History
 import cl.acis.app.connected.WeatherNotice
 import cl.acis.app.model.Order

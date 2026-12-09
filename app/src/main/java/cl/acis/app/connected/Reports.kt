@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import cl.acis.app.data.remote.Event
+import cl.acis.app.data.remote.FieldApi
 import cl.acis.app.model.*
 import cl.acis.app.ui.ControlShape
 import kotlinx.coroutines.*

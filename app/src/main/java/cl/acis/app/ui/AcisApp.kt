@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import cl.acis.app.R
-import cl.acis.app.connected.FieldStore
 import cl.acis.app.connected.ProfileScreen
 import cl.acis.app.connected.ResolveConflict
 import cl.acis.app.model.Order
+import cl.acis.app.repository.FieldStore
 import cl.acis.app.viewmodel.CatalogViewModel
 import cl.acis.app.viewmodel.ConfirmationViewModel
 import cl.acis.app.viewmodel.OrderDetailViewModel

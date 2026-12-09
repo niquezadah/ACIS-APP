@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.acis.app.connected.*
+import cl.acis.app.data.remote.Session
+import cl.acis.app.repository.SyncConflict
 import cl.acis.app.ui.AcisApp
 import cl.acis.app.ui.theme.AppTheme
 import cl.acis.app.viewmodel.*

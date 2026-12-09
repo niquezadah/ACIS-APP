@@ -2,8 +2,19 @@ package cl.acis.app.connected
 
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import cl.acis.app.data.local.photoDigest
+import cl.acis.app.data.remote.Entry
+import cl.acis.app.data.remote.Network
 import cl.acis.app.data.remote.OrderResponseDto
+import cl.acis.app.data.remote.Plan
+import cl.acis.app.data.remote.Profile
+import cl.acis.app.data.remote.Session
+import cl.acis.app.data.remote.Visit
+import cl.acis.app.data.remote.Write
+import cl.acis.app.data.remote.toUpdateRequestDto
 import cl.acis.app.model.*
+import cl.acis.app.repository.FieldStore
+import cl.acis.app.repository.SyncConflict
 import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.*
@@ -13,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class FieldStoreTest {
@@ -50,7 +62,7 @@ class FieldStoreTest {
             assertEquals(0,reopened.pending())
             assertTrue(runCatching {reopened.save(accepted)}.isFailure)
             val file=File.createTempFile("campo","jpg",ctx.cacheDir).apply {writeText("foto de prueba")}
-            val digest=hash(file)
+            val digest=photoDigest(file)
             val active=visit(3,Stage.ACTIVE)
             reply(server,listOf(active));reopened.sync()
             val withPhoto=reopened.all().single().withPhotos(listOf(file.absolutePath))
@@ -64,9 +76,73 @@ class FieldStoreTest {
             reply(server,listOf(visit(4,Stage.DONE,listOf(digest))))
             server.enqueue(MockResponse().setBody("foto de prueba"))
             client.sync()
-            assertEquals(digest,hash(File(client.all().single().photos.single())))
+            assertEquals(digest,photoDigest(File(client.all().single().photos.single())))
             reply(server,emptyList<Visit>());client.sync()
             assertTrue(client.all().isEmpty())
+        }
+    }
+
+    @Test fun existingDatabaseAndPhotoQueueSurviveUpgradeAndRetryInOrder() = runBlocking {
+        val user = session("Técnico")
+        val partition = with(user.profile) { UUID.nameUUIDFromBytes("$id|$role|$scope".toByteArray()).toString() }
+        val directory = File(ctx.filesDir, "cuentas/$partition").apply { mkdirs() }
+        val source = File.createTempFile("evidencia-", ".jpg", ctx.cacheDir)
+        source.writeText("evidencia anterior al cambio")
+        val digest = photoDigest(source)
+        val cachedPhoto = source.copyTo(File(directory, digest))
+        source.delete()
+
+        val firstDraft = planOrder.copy(stage = Stage.ACTIVE, diagnosis = "Diagnóstico guardado sin conexión")
+            .withPhotos(listOf(cachedPhoto.absolutePath))
+        val latestDraft = firstDraft.copy(work = "Trabajo recuperado", serverRevision = 9)
+        val first = Write(UUID.randomUUID().toString(), 7, plan, firstDraft.toUpdateRequestDto(key), listOf(digest))
+        val second = Write(UUID.randomUUID().toString(), 8, plan, latestDraft.toUpdateRequestDto(key), listOf(digest))
+        ctx.openOrCreateDatabase("campo-$partition.db", Context.MODE_PRIVATE, null).use { oldDb ->
+            // Formato de datos que escribía FieldStore antes de separar la persistencia.
+            oldDb.execSQL("create table visits(id integer primary key,revision integer not null,payload text not null,server_key text not null)")
+            oldDb.execSQL("create table pending(seq integer primary key autoincrement,id integer not null,body text not null)")
+            oldDb.execSQL("insert into visits values(?,?,?,?)", arrayOf(latestDraft.id, 9L, gson.toJson(latestDraft), key))
+            listOf(first, second).forEach {
+                oldDb.execSQL("insert into pending(id,body) values(?,?)", arrayOf(latestDraft.id, gson.toJson(it)))
+            }
+            oldDb.version = 1
+        }
+
+        MockWebServer().use { server ->
+            val network = Network(user.token, server.url("/").toString(), server.url("/").toString())
+            val reopened = FieldStore(ctx, user, network) { _, _ -> }
+            assertEquals(latestDraft, reopened.all().single())
+            assertEquals(2, reopened.pending())
+
+            server.enqueue(MockResponse().setResponseCode(503))
+            assertTrue(runCatching { reopened.sync() }.isFailure)
+            assertEquals("/field/orders/3/photos/$digest", server.takeRequest(2, TimeUnit.SECONDS)?.path)
+            assertEquals(2, reopened.pending())
+            assertEquals(latestDraft, reopened.all().single())
+
+            val acknowledged = visit(9, Stage.ACTIVE, listOf(digest)).let {
+                it.copy(order = it.order.copy(diagnosis = latestDraft.diagnosis, work = latestDraft.work))
+            }
+            listOf(first, second).forEach {
+                server.enqueue(MockResponse().setResponseCode(204))
+                reply(server, acknowledged.copy(revision = it.revision + 1))
+            }
+            reply(server, listOf(acknowledged))
+            reopened.sync()
+
+            for (expected in listOf(first, second)) {
+                val upload = checkNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+                assertEquals("evidencia anterior al cambio", upload.body.readUtf8())
+                val update = checkNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+                assertEquals("/field/orders/3", update.path)
+                val request = gson.fromJson(update.body.readUtf8(), Write::class.java)
+                assertEquals(expected.operation, request.operation)
+                assertEquals(expected.revision, request.revision)
+            }
+            assertEquals("GET", server.takeRequest(2, TimeUnit.SECONDS)?.method)
+            assertEquals(0, reopened.pending())
+            assertEquals(latestDraft.work, reopened.all().single().work)
+            assertEquals(cachedPhoto.absolutePath, reopened.all().single().evidencePhotos.single())
         }
     }
     @Test fun conflictKeepsTheDraftUntilAnExportSucceeds()=runBlocking {

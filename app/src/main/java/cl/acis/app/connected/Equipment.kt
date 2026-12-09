@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
+import cl.acis.app.data.remote.Equipment
+import cl.acis.app.data.remote.FieldApi
 import cl.acis.app.ui.*
 import kotlinx.coroutines.*
 import java.util.UUID

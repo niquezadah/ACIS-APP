@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cl.acis.app.connected.EquipmentPicker
-import cl.acis.app.connected.FieldApi
+import cl.acis.app.data.remote.FieldApi
 import cl.acis.app.connected.WeatherNotice
 import cl.acis.app.connected.locateAddress
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

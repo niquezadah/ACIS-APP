@@ -3,6 +3,10 @@ package cl.acis.app.connected
 import android.content.Context
 import androidx.work.*
 import cl.acis.app.BuildConfig
+import cl.acis.app.data.remote.Network
+import cl.acis.app.data.remote.Session
+import cl.acis.app.repository.FieldStore
+import cl.acis.app.repository.SyncConflict
 import com.google.gson.Gson
 import java.io.IOException
 import retrofit2.HttpException
@@ -19,7 +23,8 @@ object Sessions {
         ctx.getSharedPreferences(prefsName,Context.MODE_PRIVATE).edit().putString("session",s?.let {Gson().toJson(it)}).commit()
     }
     @Synchronized fun store(ctx:Context,s:Session):FieldStore {
-        return current?.takeIf {it.session==s} ?: FieldStore(ctx.applicationContext,s,Network(s.token)).also { current=it }
+        return current?.takeIf {it.session==s}
+            ?: FieldStore(ctx.applicationContext,s,Network(s.token),FieldWorker.Companion::schedule).also { current=it }
     }
 }
 class FieldWorker(private val ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
