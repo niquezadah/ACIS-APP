@@ -17,10 +17,10 @@ import androidx.compose.ui.unit.dp
 import cl.acis.app.connected.ReportButton
 import cl.acis.app.model.Stage
 import cl.acis.app.model.ordersByPriority
-import cl.acis.app.viewmodel.AcisViewModel
-import cl.acis.app.viewmodel.UiState
+import cl.acis.app.viewmodel.OrderListViewModel
+import cl.acis.app.viewmodel.OrderListState
 
-@Composable internal fun OrderList(s: UiState,vm:AcisViewModel,syncStatus:String,resolution:@Composable ()->Unit,account:()->Unit,onOpen:(Long)->Unit,onNew:()->Unit,onCatalog:(String)->Unit) {
+@Composable internal fun OrderList(s: OrderListState,vm:OrderListViewModel,syncStatus:String,resolution:@Composable ()->Unit,account:()->Unit,onOpen:(Long)->Unit,onNew:()->Unit,onCatalog:(String)->Unit) {
  var query by rememberSaveable { mutableStateOf("") }
  var filter by rememberSaveable { mutableStateOf("Todas") }
  val visible=ordersByPriority(s.orders).filter { (filter=="Todas" || if(filter=="Cerradas") it.stage==Stage.CLOSED else it.stage!=Stage.CLOSED) && (it.site+it.equipment+it.technician+it.id).contains(query,true) }

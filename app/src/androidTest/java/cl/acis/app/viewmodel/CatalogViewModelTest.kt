@@ -1,5 +1,6 @@
 package cl.acis.app.viewmodel
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,10 +85,11 @@ class CatalogViewModelTest {
     @Test fun orderCreationRequiresRoleAndFreshActiveIds() = onMain { store ->
         val catalog = CatalogFake()
         val repo = OrdersFake()
-        val vm = AcisViewModel(repo, EvidenceStore(instrumentation.targetContext), catalog); store.put("order", vm)
-        vm.edit(Order(siteId = "s1", technicianId = "t1", site = "Texto inventado", technician = "Otro técnico", equipment = "Equipo uno", problem = "Mantención mensual"))
+        val session = OrderSession(repo, "Técnico")
+        val vm = OrderFormViewModel(session, catalog, SavedStateHandle()); store.put("order", vm)
+        vm.change(Order(siteId = "s1", technicianId = "t1", site = "Texto inventado", technician = "Otro técnico", equipment = "Equipo uno", problem = "Mantención mensual"))
         vm.saveNew { fail("Solo Jefatura") }; assertNull(repo.saved)
-        vm.role("Jefatura")
+        session.update { it.copy(role = "Jefatura") }
         catalog.data = catalog.data.copy(technicians = listOf(technician.copy(active = false)))
         vm.saveNew { fail("Técnico inactivo") }
         assertTrue(vm.state.value.errors.containsKey("technician")); assertNull(repo.saved)
@@ -101,22 +103,23 @@ class CatalogViewModelTest {
     @Test fun orderSaveTimeoutKeepsDraftAndAllowsRetry() = onMain { store ->
         val catalog = CatalogFake()
         val repo = OrdersFake().apply { timesOut = true }
-        val vm = AcisViewModel(repo, EvidenceStore(instrumentation.targetContext), catalog); store.put("order", vm)
-        vm.role("Jefatura")
+        val session = OrderSession(repo, "Técnico")
+        val vm = OrderFormViewModel(session, catalog, SavedStateHandle()); store.put("order", vm)
+        session.update { it.copy(role = "Jefatura") }
         val draft = Order(siteId = site.id, technicianId = technician.id, equipment = "Equipo uno",
             problem = "Mantención mensual", creationKey = "orden-de-prueba")
-        vm.edit(draft)
+        vm.change(draft)
 
         vm.saveNew { fail("El guardado no fue confirmado") }
-        assertEquals(draft, vm.state.value.draft)
-        assertTrue(vm.state.value.orderSaveError.orEmpty().contains("conexión"))
-        assertFalse(vm.state.value.savingOrder)
+        assertEquals(draft, vm.draft.value)
+        assertTrue(vm.state.value.saveError.orEmpty().contains("conexión"))
+        assertFalse(vm.state.value.saving)
 
         repo.timesOut = false
         var openedId: Long? = null
         vm.saveNew { openedId = it }
         assertEquals(1L, openedId)
         assertEquals(draft.creationKey, repo.saved?.creationKey)
-        assertNull(vm.state.value.orderSaveError)
+        assertNull(vm.state.value.saveError)
     }
 }

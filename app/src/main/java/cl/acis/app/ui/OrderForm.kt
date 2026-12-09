@@ -19,14 +19,16 @@ import cl.acis.app.connected.EquipmentPicker
 import cl.acis.app.connected.FieldApi
 import cl.acis.app.connected.WeatherNotice
 import cl.acis.app.connected.locateAddress
-import cl.acis.app.viewmodel.AcisViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cl.acis.app.viewmodel.OrderFormViewModel
 import cl.acis.app.viewmodel.CatalogState
 import cl.acis.app.viewmodel.CatalogViewModel
-import cl.acis.app.viewmodel.UiState
+import cl.acis.app.viewmodel.OrderListState
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun OrderForm(s:UiState,vm:AcisViewModel,c:CatalogState,catalogVm:CatalogViewModel,api:FieldApi,onManage:(String)->Unit,done:(Long)->Unit) {
- val o=s.draft
+@Composable internal fun OrderForm(s:OrderListState,vm:OrderFormViewModel,c:CatalogState,catalogVm:CatalogViewModel,api:FieldApi,onManage:(String)->Unit,done:(Long)->Unit) {
+ val o by vm.draft.collectAsStateWithLifecycle()
+ val form by vm.state.collectAsStateWithLifecycle()
  if(s.role!="Jefatura") {Text("Solo Jefatura puede crear órdenes",Modifier.padding(20.dp));return}
  val sites=c.catalog.sites.filter {it.active}
  val technicians=c.catalog.technicians.filter {it.active}
@@ -38,7 +40,7 @@ import cl.acis.app.viewmodel.UiState
  var locating by remember(addressSite, o.address) { mutableStateOf(needsCoordinates) }
  var locationAttempt by remember(addressSite, o.address) { mutableIntStateOf(0) }
  LaunchedEffect(addressSite, o.address, locationAttempt) {
-  if (!needsCoordinates || addressSite == null) return@LaunchedEffect
+  if (!needsCoordinates) return@LaunchedEffect
   try {
    locateAddress(context, o.address)?.let { vm.locateDraftSite(addressSite, o.address, it.latitude, it.longitude) }
   } finally {
@@ -49,7 +51,7 @@ import cl.acis.app.viewmodel.UiState
  if(c.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
  c.readError?.let {CatalogReadError(it,catalogVm::refresh)}
  CatalogSelector("Local",o.siteId,sites.find {it.id==o.siteId}?.name ?: o.site,
-  sites.map {it.id to "${it.name} · ${it.address}"},s.errors["site"],c.loaded && c.readError==null && !c.busy && !s.busy) {id ->
+  sites.map {it.id to "${it.name} · ${it.address}"},form.errors["site"],c.loaded && c.readError==null && !c.busy && !s.busy) {id ->
    sites.find {it.id==id}?.let {
     val changingSite = it.id != o.siteId
     val changingAddress = changingSite || it.address != o.address
@@ -63,9 +65,9 @@ import cl.acis.app.viewmodel.UiState
  TextButton(onClick={onManage("sites")},shape=ControlShape,enabled=!s.busy) {Text("Administrar locales")}
  val selectedSite=sites.find {it.id==o.siteId}
  if(selectedSite!=null) {Info("Dirección",selectedSite.address);Info("Cliente o empresa",selectedSite.client)}
- EquipmentPicker(api,selectedSite?.id,o.equipment,s.errors["equipment"],!s.busy,vm::selectEquipment)
- Field("Fecha de visita (AAAA-MM-DD)",o.scheduled,s.errors["scheduled"],enabled=!s.savingOrder) {vm.change(o.copy(scheduled=it))}
- Field("Plazo de atención acordado (horas)",o.slaHours.takeIf {it>0}?.toString().orEmpty(),s.errors["sla"],enabled=!s.savingOrder) {vm.change(o.copy(slaHours=it.toIntOrNull() ?: 0))}
+ EquipmentPicker(api,selectedSite?.id,o.equipment,form.errors["equipment"],!s.busy,vm::selectEquipment)
+ Field("Fecha de visita (AAAA-MM-DD)",o.scheduled,form.errors["scheduled"],enabled=!form.saving) {vm.change(o.copy(scheduled=it))}
+ Field("Plazo de atención acordado (horas)",o.slaHours.takeIf {it>0}?.toString().orEmpty(),form.errors["sla"],enabled=!form.saving) {vm.change(o.copy(slaHours=it.toIntOrNull() ?: 0))}
  if (addressSite != null && needsCoordinates) {
   Text(
    if (locating) "Buscando la ubicación del local…" else "No pudimos ubicar la dirección para consultar el pronóstico.",
@@ -77,14 +79,14 @@ import cl.acis.app.viewmodel.UiState
  }
  WeatherNotice(o)
  CatalogSelector("Técnico asignado",o.technicianId,technicians.find {it.id==o.technicianId}?.name ?: o.technician,
-  technicians.map {it.id to "${it.name} · ${it.email}"},s.errors["technician"],c.loaded && c.readError==null && !c.busy && !s.busy) {id ->
+  technicians.map {it.id to "${it.name} · ${it.email}"},form.errors["technician"],c.loaded && c.readError==null && !c.busy && !s.busy) {id ->
    technicians.find {it.id==id}?.let {vm.change(o.copy(technicianId=it.id,technician=it.name))}
  }
  if(c.loaded && technicians.isEmpty()) Text("Registra un técnico activo para crear una orden.")
  TextButton(onClick={onManage("technicians")},shape=ControlShape,enabled=!s.busy) {Text("Administrar técnicos")}
- Choice("Prioridad",listOf("Normal","Alta","Urgente"),o.priority,enabled=!s.savingOrder) {vm.change(o.copy(priority=it))}
- Choice("Tipo de mantención",listOf("Preventiva","Correctiva"),o.type,enabled=!s.savingOrder) {vm.change(o.copy(type=it))}
- Field("Motivo de la visita",o.problem,s.errors["problem"],multiline=true,enabled=!s.savingOrder) {vm.change(o.copy(problem=it))}
+ Choice("Prioridad",listOf("Normal","Alta","Urgente"),o.priority,enabled=!form.saving) {vm.change(o.copy(priority=it))}
+ Choice("Tipo de mantención",listOf("Preventiva","Correctiva"),o.type,enabled=!form.saving) {vm.change(o.copy(type=it))}
+ Field("Motivo de la visita",o.problem,form.errors["problem"],multiline=true,enabled=!form.saving) {vm.change(o.copy(problem=it))}
  Button(
   shape=ControlShape,
   onClick={focus.clearFocus();vm.saveNew(done)},
@@ -92,12 +94,12 @@ import cl.acis.app.viewmodel.UiState
   modifier=Modifier.fillMaxWidth()
  ) {
   Text(when {
-   s.savingOrder -> "Guardando orden…"
+   form.saving -> "Guardando orden…"
    o.id==0L -> "Crear orden"
    else -> "Guardar cambios"
   })
  }
- val messages = s.orderSaveError?.let(::listOf) ?: s.errors.values.distinct()
+ val messages = form.saveError?.let(::listOf) ?: form.errors.values.distinct()
  if (messages.isNotEmpty()) {
   Column(Modifier.bringIntoViewRequester(feedback).semantics { liveRegion=LiveRegionMode.Polite }) {
    messages.forEach { Text(it, color=MaterialTheme.colorScheme.error, style=MaterialTheme.typography.bodyMedium) }

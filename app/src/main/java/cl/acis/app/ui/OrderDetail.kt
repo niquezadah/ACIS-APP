@@ -18,13 +18,13 @@ import cl.acis.app.connected.WeatherNotice
 import cl.acis.app.model.Order
 import cl.acis.app.model.Stage
 import cl.acis.app.model.serviceDeadline
-import cl.acis.app.viewmodel.AcisViewModel
-import cl.acis.app.viewmodel.UiState
+import cl.acis.app.viewmodel.OrderDetailViewModel
+import cl.acis.app.viewmodel.OrderListState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@Composable internal fun OrderDetail(o:Order,s:UiState,vm:AcisViewModel,api:FieldApi,onDeleted:()->Unit,open:(String)->Unit) {
+@Composable internal fun OrderDetail(o:Order,s:OrderListState,vm:OrderDetailViewModel,api:FieldApi,onDeleted:()->Unit,open:(String)->Unit) {
  var confirmDelete by rememberSaveable(o.id) {mutableStateOf(false)}
  if(confirmDelete && s.role=="Jefatura") AlertDialog(
   shape=RoundedCornerShape(12.dp),

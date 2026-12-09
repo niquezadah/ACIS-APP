@@ -4,10 +4,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import cl.acis.app.viewmodel.AcisViewModel
+import cl.acis.app.viewmodel.OrderListViewModel
 import kotlinx.coroutines.*
 
-@Composable fun ResolveConflict(store:FieldStore,id:Long,vm:AcisViewModel) {
+@Composable internal fun ResolveConflict(store:FieldStore,id:Long,vm:OrderListViewModel) {
     val scope=rememberCoroutineScope()
     var busy by remember(id){mutableStateOf(false)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->

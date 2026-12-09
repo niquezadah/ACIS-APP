@@ -27,12 +27,27 @@ import cl.acis.app.connected.FieldStore
 import cl.acis.app.connected.ProfileScreen
 import cl.acis.app.connected.ResolveConflict
 import cl.acis.app.model.Order
-import cl.acis.app.viewmodel.AcisViewModel
 import cl.acis.app.viewmodel.CatalogViewModel
+import cl.acis.app.viewmodel.ConfirmationViewModel
+import cl.acis.app.viewmodel.OrderDetailViewModel
+import cl.acis.app.viewmodel.OrderFormViewModel
+import cl.acis.app.viewmodel.OrderListViewModel
+import cl.acis.app.viewmodel.VisitViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun AcisApp(vm: AcisViewModel, catalogVm: CatalogViewModel, store:FieldStore, syncStatus:String, conflict:Long?, logout:()->Unit) {
- val s by vm.state.collectAsStateWithLifecycle()
+@Composable internal fun AcisApp(
+ orders: OrderListViewModel,
+ form: OrderFormViewModel,
+ detail: OrderDetailViewModel,
+ visit: VisitViewModel,
+ confirmation: ConfirmationViewModel,
+ catalogVm: CatalogViewModel,
+ store: FieldStore,
+ syncStatus: String,
+ conflict: Long?,
+ logout: () -> Unit
+) {
+ val s by orders.state.collectAsStateWithLifecycle()
  val catalogState by catalogVm.state.collectAsStateWithLifecycle()
  val nav=rememberNavController()
  val entry by nav.currentBackStackEntryAsState()
@@ -42,11 +57,11 @@ import cl.acis.app.viewmodel.CatalogViewModel
   if(route.startsWith("catalog/") && catalogState.busy) return
   if(route=="new" && s.busy) return
   val visitId=if(route=="visit/{id}") entry?.arguments?.getString("id")?.toLongOrNull() else null
-  if(visitId!=null) vm.saveVisitBeforeLeaving(visitId) {nav.popBackStack()} else nav.popBackStack()
+  if(visitId!=null) visit.saveVisitBeforeLeaving(visitId) {nav.popBackStack()} else nav.popBackStack()
  }
  val snackbar=remember { SnackbarHostState() }
  LaunchedEffect(catalogState.message) { catalogState.message?.let { snackbar.showSnackbar(it);catalogVm.dismissMessage() } }
- LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it);vm.notify(null) } }
+ LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it);orders.notify(null) } }
  Scaffold(topBar={ TopAppBar(
  title={ Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
   Image(androidx.compose.ui.res.painterResource(R.drawable.acis_logo_clean),contentDescription="Logo ACIS",modifier=Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)))
@@ -72,8 +87,23 @@ import cl.acis.app.viewmodel.CatalogViewModel
   popExitTransition={slideOutHorizontally(tween(160,easing=FastOutSlowInEasing)) {it}}
  ) {
  composable("account") { ProfileScreen(store,logout){nav.popBackStack()} }
- composable("orders") { val current by vm.state.collectAsStateWithLifecycle(); OrderList(current,vm,syncStatus,{conflict?.let {ResolveConflict(store,it,vm)}},{nav.navigate("account")},onOpen={nav.navigate("detail/$it")},onNew={vm.edit(Order(creationKey=java.util.UUID.randomUUID().toString()));nav.navigate("new")},onCatalog={nav.navigate("catalog/$it")}) }
- composable("new") { val current by vm.state.collectAsStateWithLifecycle(); OrderForm(current,vm,catalogState,catalogVm,store.network.field,onManage={nav.navigate("catalog/$it")}) { id -> nav.navigate("detail/$id") { popUpTo("orders") } } }
+ composable("orders") {
+  OrderList(
+   s, orders, syncStatus, { conflict?.let { ResolveConflict(store, it, orders) } },
+   account = { nav.navigate("account") },
+   onOpen = { nav.navigate("detail/$it") },
+   onNew = {
+    form.change(Order(creationKey = java.util.UUID.randomUUID().toString()))
+    nav.navigate("new")
+   },
+   onCatalog = { nav.navigate("catalog/$it") }
+  )
+ }
+ composable("new") {
+  OrderForm(s,form,catalogState,catalogVm,store.network.field,onManage={nav.navigate("catalog/$it")}) { id ->
+   nav.navigate("detail/$id") { popUpTo("orders") }
+  }
+ }
  composable("catalog/{kind}") { back ->
   if(s.role=="Jefatura") CatalogList(back.arguments?.getString("kind")=="technicians",catalogState,catalogVm) { id -> nav.navigate("catalog/"+back.arguments?.getString("kind")+"/$id") }
   else Text("Solo Jefatura puede administrar estos registros",Modifier.padding(20.dp))
@@ -83,17 +113,28 @@ import cl.acis.app.viewmodel.CatalogViewModel
   else Text("Solo Jefatura puede administrar estos registros",Modifier.padding(20.dp))
  }
  composable("detail/{id}") { back ->
- val current by vm.state.collectAsStateWithLifecycle()
- val order=current.orders.find { it.id==back.arguments?.getString("id")?.toLongOrNull() }
- if(order!=null) OrderDetail(order,current,vm,store.network.field,onDeleted={nav.popBackStack("orders",false)}) { target -> vm.edit(order);nav.navigate(if(target=="new") "new" else target+"/"+order.id) }
- else Text("Orden no disponible",Modifier.padding(24.dp))
+  val order=s.orders.find { it.id==back.arguments?.getString("id")?.toLongOrNull() }
+  if(order!=null) {
+   OrderDetail(order,s,detail,store.network.field,onDeleted={nav.popBackStack("orders",false)}) { target ->
+    when (target) {
+     "new" -> { form.change(order); nav.navigate("new") }
+     "visit" -> { visit.open(order); nav.navigate("visit/${order.id}") }
+     "confirm" -> { confirmation.change(order); nav.navigate("confirm/${order.id}") }
+    }
+   }
+  } else Text("Orden no disponible",Modifier.padding(24.dp))
  }
- composable("visit/{id}") { val current by vm.state.collectAsStateWithLifecycle(); VisitForm(current,vm) { nav.popBackStack() } }
+ composable("visit/{id}") {
+  val draft by visit.draft.collectAsStateWithLifecycle()
+  val id = it.arguments?.getString("id")?.toLongOrNull()
+  if (id != null && draft.id == id) VisitForm(draft,s.busy,visit) { nav.popBackStack() }
+  else Text("Orden no disponible",Modifier.padding(24.dp))
+ }
  composable("confirm/{id}") { back ->
- val current by vm.state.collectAsStateWithLifecycle()
- val id=back.arguments?.getString("id")?.toLongOrNull()
- if(id!=null && current.draft.id==id) Confirmation(current,vm) { nav.popBackStack() }
- else Text("Orden no disponible",Modifier.padding(24.dp))
+  val draft by confirmation.draft.collectAsStateWithLifecycle()
+  val id=back.arguments?.getString("id")?.toLongOrNull()
+  if(id!=null && draft.id==id) Confirmation(draft,s.busy,confirmation) { nav.popBackStack() }
+  else Text("Orden no disponible",Modifier.padding(24.dp))
  }
  }
  // Registrado después de NavHost para unificar el retroceso de Android y Volver.

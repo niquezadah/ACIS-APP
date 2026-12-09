@@ -10,18 +10,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import cl.acis.app.viewmodel.AcisViewModel
-import cl.acis.app.viewmodel.UiState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cl.acis.app.model.Order
+import cl.acis.app.viewmodel.ConfirmationViewModel
 
-@Composable internal fun Confirmation(s:UiState,vm:AcisViewModel,done:()->Unit) {
- val o=s.draft
+@Composable internal fun Confirmation(o:Order,busy:Boolean,vm:ConfirmationViewModel,done:()->Unit) {
+ val errors by vm.errors.collectAsStateWithLifecycle()
  var accepted by rememberSaveable(o.id) {mutableStateOf(false)}
  Page("Conformidad del cliente","Revisa el trabajo realizado antes de confirmar.") {
  Info("Local",o.site);Info("Trabajo",o.work);if(o.location.isNotBlank()) CoordinateInfo("Ubicación registrada",o.location);Photos(o.evidencePhotos)
- Field("Nombre de quien confirma",o.customer,s.errors["customer"]) {vm.change(o.copy(customer=it))}
+ Field("Nombre de quien confirma",o.customer,errors["customer"]) {vm.change(o.copy(customer=it))}
  Field("Observaciones (opcional)",o.feedback,multiline=true) {vm.change(o.copy(feedback=it))}
  Row(verticalAlignment=Alignment.CenterVertically) {Checkbox(checked=accepted,onCheckedChange={accepted=it});Text("Confirmo mi conformidad con el trabajo",Modifier.weight(1f))}
- s.errors["accepted"]?.let {Text(it,color=MaterialTheme.colorScheme.error)}
- Button(shape=ControlShape,onClick={vm.registerConfirmation(o.id,accepted) {done()}},enabled=!s.busy,modifier=Modifier.fillMaxWidth()) {Text("Registrar conformidad")}
+ errors["accepted"]?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+ Button(shape=ControlShape,onClick={vm.registerConfirmation(o.id,accepted,done)},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text("Registrar conformidad")}
  }
 }

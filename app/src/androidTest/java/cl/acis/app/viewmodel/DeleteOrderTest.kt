@@ -27,41 +27,43 @@ class DeleteOrderTest {
             orders=orders.filterNot {it.id==id}
         }
     }
-    private fun scenario(check:(AcisViewModel,Repository)->Unit) {
+    private fun scenario(check:(OrderDetailViewModel,OrderSession,Repository)->Unit) {
         val store=ViewModelStore()
         val repo=Repository()
-        lateinit var vm:AcisViewModel
+        val session = OrderSession(repo, "Técnico")
+        lateinit var vm:OrderDetailViewModel
         try {
             instrumentation.runOnMainSync {
-                vm=AcisViewModel(repo,EvidenceStore(instrumentation.targetContext))
+                store.put("list", OrderListViewModel(session))
+                vm=OrderDetailViewModel(session,EvidenceStore(instrumentation.targetContext))
                 store.put("test",vm)
             }
-            check(vm,repo)
+            check(vm,session,repo)
         } finally {instrumentation.runOnMainSync {store.clear()} }
     }
-    @Test fun onlyJefaturaCanDelete()=scenario { vm,repo ->
+    @Test fun onlyJefaturaCanDelete()=scenario { vm,session,repo ->
         instrumentation.runOnMainSync {
             listOf("Técnico","Cliente").forEach { role ->
-                vm.role(role)
+                session.update { it.copy(role = role) }
                 vm.deleteOrder(1) {fail("No debe permitir eliminar")}
             }
             assertEquals(0,repo.deletes)
             assertEquals(2,vm.state.value.orders.size)
         }
     }
-    @Test fun successfulDeletionRemovesOnlySelectedOrder()=scenario { vm,repo ->
+    @Test fun successfulDeletionRemovesOnlySelectedOrder()=scenario { vm,session,repo ->
         val done=CountDownLatch(1)
         instrumentation.runOnMainSync {
-            vm.role("Jefatura")
+            session.update { it.copy(role = "Jefatura") }
             vm.deleteOrder(1) {done.countDown()}
         }
         assertTrue(done.await(5,TimeUnit.SECONDS))
         assertEquals(1,repo.deletes)
         assertEquals(listOf(2L),vm.state.value.orders.map {it.id})
     }
-    @Test fun failureKeepsOrderAndDoesNotNavigate()=scenario { vm,repo ->
+    @Test fun failureKeepsOrderAndDoesNotNavigate()=scenario { vm,session,repo ->
         instrumentation.runOnMainSync {
-            vm.role("Jefatura");repo.fail=true
+            session.update { it.copy(role = "Jefatura") };repo.fail=true
             vm.deleteOrder(1) {fail("No debe navegar si falla")}
             assertEquals(2,vm.state.value.orders.size)
             assertFalse(vm.state.value.busy)
