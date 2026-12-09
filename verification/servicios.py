@@ -100,7 +100,12 @@ def run(accounts, field, password):
     assert call(field,"/field/equipment?site="+site,token=boss)[0]["lastService"]==2000
     call(field,path+"?revision="+str(record["revision"]),"DELETE",token=boss)
     assert call(field,"/field/orders",token=client)==[]
-    print("OK: cuentas, recuperación, permisos, catálogos, visita, reintentos, evidencia, conformidad, cierre y eliminación.")
+    without_location=write(0,{**order,"clientOrderId":str(uuid.uuid4())})
+    without_location["plan"]={key:value for key,value in plan.items() if key not in {"latitude","longitude"}}
+    no_location=call(field,"/field/orders","POST",without_location,boss)
+    assert no_location["plan"].get("latitude") is None and no_location["plan"].get("longitude") is None
+    assert call(field,"/field/orders",token=boss)==[no_location]
+    print("OK: cuentas, permisos, catálogos, visita con y sin ubicación, reintentos, evidencia, conformidad, cierre y eliminación.")
 
 def main():
     ap,fp=port(),port()

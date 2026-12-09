@@ -8,6 +8,7 @@ import cl.acis.app.model.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.SocketTimeoutException
 
 @RunWith(AndroidJUnit4::class)
 class CatalogViewModelTest {
@@ -25,8 +26,13 @@ class CatalogViewModelTest {
     }
     private class OrdersFake : OrderRepository {
         var saved: Order? = null
+        var timesOut = false
         override suspend fun all() = emptyList<Order>()
-        override suspend fun save(order: Order): Long { saved = order.copy(id = 1); return 1 }
+        override suspend fun save(order: Order): Long {
+            if (timesOut) throw SocketTimeoutException()
+            saved = order.copy(id = 1)
+            return 1
+        }
         override suspend fun delete(id: Long) = error("No corresponde")
     }
 
@@ -90,5 +96,27 @@ class CatalogViewModelTest {
         assertEquals("Ana Soto", repo.saved?.technician)
         assertEquals("Calle Uno 123", repo.saved?.address)
         assertEquals("ACIS", repo.saved?.siteClient)
+    }
+
+    @Test fun orderSaveTimeoutKeepsDraftAndAllowsRetry() = onMain { store ->
+        val catalog = CatalogFake()
+        val repo = OrdersFake().apply { timesOut = true }
+        val vm = AcisViewModel(repo, EvidenceStore(instrumentation.targetContext), catalog); store.put("order", vm)
+        vm.role("Jefatura")
+        val draft = Order(siteId = site.id, technicianId = technician.id, equipment = "Equipo uno",
+            problem = "Mantención mensual", creationKey = "orden-de-prueba")
+        vm.edit(draft)
+
+        vm.saveNew { fail("El guardado no fue confirmado") }
+        assertEquals(draft, vm.state.value.draft)
+        assertTrue(vm.state.value.orderSaveError.orEmpty().contains("conexión"))
+        assertFalse(vm.state.value.savingOrder)
+
+        repo.timesOut = false
+        var openedId: Long? = null
+        vm.saveNew { openedId = it }
+        assertEquals(1L, openedId)
+        assertEquals(draft.creationKey, repo.saved?.creationKey)
+        assertNull(vm.state.value.orderSaveError)
     }
 }

@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 data class UiState(
  val orders: List<Order> = emptyList(),
@@ -20,7 +22,9 @@ data class UiState(
  val role: String = "Técnico",
  val ordersLoaded: Boolean = false,
  val orderReadError: String? = null,
- val unreadableOrderIds: List<Long> = emptyList()
+ val unreadableOrderIds: List<Long> = emptyList(),
+ val savingOrder: Boolean = false,
+ val orderSaveError: String? = null
 ) {
  val completeOrderList: Boolean
   get() = ordersLoaded && orderReadError == null && unreadableOrderIds.isEmpty()
@@ -55,8 +59,18 @@ class AcisViewModel(private val repository: OrderRepository, private val evidenc
  }
  fun retry() = refresh()
  fun role(value: String) { mutable.value=mutable.value.copy(role=value) }
- fun edit(o: Order) { draftSession++; mutable.value=mutable.value.copy(draft=o,errors=emptyMap()) }
- fun change(o: Order) { mutable.value=mutable.value.copy(draft=o,errors=emptyMap()) }
+ fun edit(o: Order) { draftSession++; mutable.value=mutable.value.copy(draft=o,errors=emptyMap(),orderSaveError=null) }
+ fun change(o: Order) { mutable.value=mutable.value.copy(draft=o,errors=emptyMap(),orderSaveError=null) }
+ fun selectEquipment(siteId: String, name: String) {
+  val current = state.value
+  if (current.draft.siteId != siteId) return
+  mutable.value = current.copy(draft = current.draft.copy(equipment = name), errors = current.errors - "equipment", orderSaveError = null)
+ }
+ fun locateDraftSite(siteId: String, address: String, latitude: Double, longitude: Double) {
+  val current = state.value
+  if (current.draft.siteId != siteId || current.draft.address != address) return
+  mutable.value = current.copy(draft = current.draft.copy(latitude = latitude.toString(), longitude = longitude.toString()))
+ }
  fun addPhoto(path: String) {
   val o=state.value.draft
   if(o.evidencePhotos.size>=Rules.MAX_PHOTOS) {notify("Puedes agregar hasta 10 fotografías por orden");return}
@@ -115,8 +129,11 @@ class AcisViewModel(private val repository: OrderRepository, private val evidenc
   if(state.value.role!="Jefatura") {notify("Solo Jefatura puede crear una orden.");return}
   if(state.value.busy) return
   val draft=state.value.draft
-  if(draft.stage!=Stage.ASSIGNED || draft.id!=0L && state.value.orders.none {it.id==draft.id && it.stage==Stage.ASSIGNED}) return
-  mutable.value=state.value.copy(busy=true)
+  if(draft.stage!=Stage.ASSIGNED || draft.id!=0L && state.value.orders.none {it.id==draft.id && it.stage==Stage.ASSIGNED}) {
+   mutable.value=state.value.copy(orderSaveError="Esta orden ya no se puede editar. Vuelve al listado y actualízalo.")
+   return
+  }
+  mutable.value=state.value.copy(busy=true,savingOrder=true,orderSaveError=null,errors=emptyMap())
   viewModelScope.launch {
    try {
     val catalog=checkNotNull(catalogRepository).read()
@@ -132,8 +149,21 @@ class AcisViewModel(private val repository: OrderRepository, private val evidenc
     notify("Cambios guardados")
     done(id)
    } catch(e:kotlinx.coroutines.CancellationException) {throw e}
-   catch(e:Exception) {notify("No se pudo crear la orden. Revisa los registros y vuelve a intentarlo.")}
-   finally {mutable.value=state.value.copy(busy=false)}
+   catch(e:Exception) {
+    val message = when (e) {
+     is HttpException -> when (e.code()) {
+      400 -> "El servidor rechazó los datos. Confirma el equipo del local y revisa la fecha y el plazo de atención."
+      401 -> "Tu sesión ya no es válida. Vuelve a iniciar sesión."
+      403 -> "Tu cuenta ya no tiene permiso para guardar esta orden."
+      404, 409 -> "La orden o sus registros cambiaron. Revisa la selección y vuelve a intentarlo."
+      else -> "El servidor no pudo confirmar el guardado. Vuelve a intentarlo desde este formulario."
+     }
+     is IOException -> "No se pudo confirmar el guardado. Revisa tu conexión y reintenta desde este formulario."
+     else -> "No pudimos confirmar el guardado. Vuelve a intentarlo desde este formulario."
+    }
+    mutable.value=state.value.copy(orderSaveError=message)
+   }
+   finally {mutable.value=state.value.copy(busy=false,savingOrder=false)}
   }
  }
  private var leavingVisit=false

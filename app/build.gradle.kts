@@ -15,7 +15,6 @@ listOfNotNull(cloudAccounts, cloudOrders).forEach { url ->
   "Cada dirección de servidor debe usar HTTPS y terminar en /."
  }
 }
-val cloud = cloudAccounts != null
 val signing = Properties().apply {
  val file = rootProject.file("firma/privada.properties")
  if(file.isFile) file.inputStream().use {load(it)}
@@ -25,8 +24,8 @@ android {
  compileSdk { version = release(37) }
  defaultConfig {
   applicationId = "cl.acis.app"; minSdk = 26; targetSdk = 37
-  versionCode = if (cloud) 3 else 2
-  versionName = if (cloud) "1.0.1" else "1.0.0"
+  versionCode = 5
+  versionName = "1.0.3"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   buildConfigField("String", "FIELD_URL", "\""+(cloudOrders ?: "http://127.0.0.1:8080/")+"\"")
   buildConfigField("String", "ACCOUNTS_URL", "\""+(cloudAccounts ?: "http://127.0.0.1:8081/")+"\"")
