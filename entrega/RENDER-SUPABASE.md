@@ -10,7 +10,7 @@ El celular usa HTTPS para llamar a Cuentas y Órdenes en Render. Cada servicio g
 
 ## Render
 
-1. En **New → Blueprint**, conectar `niquezadah/ACIS-APP`, elegir `codex/tecnicos-y-locales` y cargar `render.yaml`. El archivo usa el Dockerfile de la raíz para compilar ambos servicios.
+1. En **New → Blueprint**, conectar `niquezadah/ACIS-APP`, elegir `codex/tecnicos-y-locales` y cargar `render.yaml`. El archivo configura el Dockerfile y el contexto de compilación de los servicios. En la revisión que agrupa los servicios bajo `backend/`, esas rutas apuntan a `backend/Dockerfile` y `backend/`.
 2. Ingresar los valores que pide Render. Para las URLs JDBC, reemplazar `HOST_DEL_POOLER` por el host de cada proyecto. Cuentas y Órdenes tienen sus propios datos de conexión.
 
    ```

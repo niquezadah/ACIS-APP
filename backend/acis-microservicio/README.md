@@ -5,7 +5,7 @@ API REST para consultar, crear y actualizar órdenes de trabajo ACIS. Requiere J
 ## Ejecutar en otro computador
 
 1. Instalar un JDK 21 y comprobar `java -version`.
-2. Abrir una terminal en `acis-microservicio`.
+2. Abrir una terminal en `backend/acis-microservicio`.
 3. Iniciar la API:
 
    - Windows: `mvnw.cmd spring-boot:run`

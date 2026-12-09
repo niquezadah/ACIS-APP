@@ -4,8 +4,8 @@ services:
     runtime: docker
     plan: free
     branch: codex/tecnicos-y-locales
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /health
     envVars:
       - key: SERVICE
@@ -30,8 +30,8 @@ services:
     runtime: docker
     plan: free
     branch: codex/tecnicos-y-locales
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /health
     envVars:
       - key: SERVICE

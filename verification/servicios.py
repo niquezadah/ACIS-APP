@@ -114,7 +114,7 @@ def main():
     java=Path(os.environ["JAVA_HOME"])/"bin"/("java.exe" if os.name=="nt" else "java")
     with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
         for module,p in [("cuentas",ap),("acis-microservicio",fp)]:
-            jar=next((ROOT/module/"target").glob("*.jar"))
+            jar=next((ROOT/"backend"/module/"target").glob("*.jar"))
             log=stack.enter_context(open(Path(folder)/(module+".log"),"w+"))
             env=dict(os.environ,SERVER_PORT=str(p),PORT=str(p),ACIS_ADMIN_EMAIL="admin@example.invalid",ACIS_ADMIN_PASSWORD=password,
                      ACIS_ACCOUNTS_URL=accounts,ACIS_ACCOUNTS_DB="jdbc:h2:mem:accounts",ACIS_DB_URL="jdbc:h2:mem:orders")

@@ -58,7 +58,7 @@ Las solicitudes privadas llevan el token de sesión. Administración concede per
 ## Código, compilación y verificación
 
 - En Android, `model` contiene los datos y reglas de la orden, `viewmodel` coordina las acciones y `ui` reúne las pantallas. `data/local` administra SQLite y los archivos de evidencia. `data/remote` contiene las APIs. `repository` coordina el guardado de órdenes, los catálogos y la sincronización. `connected` reúne la sesión y el trabajo en segundo plano, además de las pantallas de cuenta y sus funciones asociadas.
-- `cuentas` contiene el servicio de usuarios. `acis-microservicio` contiene el servidor de órdenes desarrollado por Claudio y su ampliación para esta entrega.
+- `backend/cuentas` contiene el servicio de usuarios. `backend/acis-microservicio` contiene el servidor de órdenes desarrollado por Claudio y su ampliación para esta entrega. Ambos servicios se construyen con `backend/Dockerfile`.
 - Abrir la carpeta raíz en Android Studio, sincronizar Gradle y usar el JDK incluido. Para compilar los servidores fuera de Docker se requiere Java 21 o posterior. Disponemos de pruebas locales con H2 y de un recorrido separado con PostgreSQL.
 - La llave JKS de la entrega está en `firma/acis-entrega.jks` en el computador de firma. La configuración de Gradle lee `firma/privada.properties` con la propiedad `password` y usa el alias `acis`. Ambos archivos deben conservarse en un respaldo privado del equipo. El APK del repositorio ya está firmado.
 
@@ -66,8 +66,8 @@ Las solicitudes privadas llevan el token de sesión. Administración concede per
 .\gradlew.bat assembleDebug createDebugUnitTestCoverageReport
 python verification/cobertura.py
 .\gradlew.bat assembleRelease
-.\acis-microservicio\mvnw.cmd -f cuentas/pom.xml package
-.\acis-microservicio\mvnw.cmd -f acis-microservicio/pom.xml package
+.\backend\acis-microservicio\mvnw.cmd -f backend/cuentas/pom.xml package
+.\backend\acis-microservicio\mvnw.cmd -f backend/acis-microservicio/pom.xml package
 python verification/servicios.py
 python verification/postgres.py
 ~~~

@@ -27,7 +27,7 @@ services:
   cuentas:
     image: acis-entrega-cuentas
     build:
-      context: .
+      context: ./backend
       args: { SERVICE: cuentas }
     depends_on:
       postgres-cuentas: { condition: service_healthy }
@@ -42,7 +42,7 @@ services:
   ordenes:
     image: acis-entrega-ordenes
     build:
-      context: .
+      context: ./backend
       args: { SERVICE: acis-microservicio }
     depends_on:
       postgres: { condition: service_healthy }
