@@ -19,17 +19,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import retrofit2.HttpException
 
-class MainActivity:ComponentActivity() {
-    override fun onCreate(savedInstanceState:Bundle?) {
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var session by remember {mutableStateOf(Sessions.load(this))}
-            fun change(s:Session?) {Sessions.save(this,s);session=s}
+            var session by remember { mutableStateOf(Sessions.load(this)) }
+            fun change(s: Session?) {
+                Sessions.save(this, s)
+                session = s
+            }
             AppTheme {
-                val s=session
-                if(s==null) Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {SignIn {change(it)}}
+                val s = session
+                if (s == null) Surface(
+                    Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+                ) { SignIn { change(it) } }
                 else key(s.token) {
-                    val store=remember { Sessions.store(applicationContext,s) }
+                    val store = remember { Sessions.store(applicationContext, s) }
                     val accountKey = "${s.profile.id}-${s.expires}"
                     val evidence = (application as AcisApplication).evidenceStore
                     val orders = viewModel<OrderListViewModel>(key = "orders-$accountKey") {
@@ -44,31 +49,54 @@ class MainActivity:ComponentActivity() {
                     val visit = viewModel<VisitViewModel>(key = "visit-$accountKey") {
                         VisitViewModel(orders.session, evidence, createSavedStateHandle())
                     }
-                    val confirmation = viewModel<ConfirmationViewModel>(key = "confirmation-$accountKey") {
-                        ConfirmationViewModel(orders.session, createSavedStateHandle())
-                    }
+                    val confirmation =
+                        viewModel<ConfirmationViewModel>(key = "confirmation-$accountKey") {
+                            ConfirmationViewModel(orders.session, createSavedStateHandle())
+                        }
                     val catalogs = viewModel<CatalogViewModel>(key = "catalog-$accountKey") {
                         CatalogViewModel(store.catalogs) { s.profile.role }
                     }
                     var status by remember { mutableStateOf("Conectando…") }
-                    var conflict by remember {mutableStateOf<Long?>(null)}
+                    var conflict by remember { mutableStateOf<Long?>(null) }
                     LaunchedEffect(store) {
-                        while(true){
-                            if(s.expires<=System.currentTimeMillis()){change(null);break}
+                        while (true) {
+                            if (s.expires <= System.currentTimeMillis()) {
+                                change(null)
+                                break
+                            }
                             try {
-                                store.sync();conflict=null;orders.retry()
-                                status="Al día con el servidor"
-                            } catch(e:CancellationException){throw e}
-                            catch(e:Exception){
-                                if(e is HttpException && e.code()==401){change(null);break}
-                                conflict=(e as? SyncConflict)?.orderId
-                                val count=store.pending()
-                                status=(if(e is SyncConflict) "Hay dos versiones de la OT "+e.orderId+"." else if(e is HttpException) problem(e) else "Sin conexión con el servidor.")+" Cambios pendientes: "+count
+                                store.sync()
+                                conflict = null
+                                orders.retry()
+                                status = "Al día con el servidor"
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                if (e is HttpException && e.code() == 401) {
+                                    change(null)
+                                    break
+                                }
+                                conflict = (e as? SyncConflict)?.orderId
+                                val count = store.pending()
+                                status =
+                                    (if (e is SyncConflict) "Hay dos versiones de la OT " + e.orderId + "." else if (e is HttpException) problem(
+                                        e
+                                    ) else "Sin conexión con el servidor.") + " Cambios pendientes: " + count
                             }
                             delay(12000)
                         }
                     }
-                    AcisApp(orders, form, detail, visit, confirmation, catalogs, store, status, conflict) { change(null) }
+                    AcisApp(
+                        orders,
+                        form,
+                        detail,
+                        visit,
+                        confirmation,
+                        catalogs,
+                        store,
+                        status,
+                        conflict
+                    ) { change(null) }
                 }
             }
         }

@@ -55,10 +55,24 @@ El APK entregado usa `127.0.0.1:8080` para las órdenes y `127.0.0.1:8081` para 
 
 Las solicitudes privadas llevan el token de sesión. Administración concede permisos, Jefatura gestiona la operación, Técnico ve sus asignaciones y Cliente ve su local. El aviso meteorológico se muestra con lluvia prevista o viento desde 40 km/h, un criterio de planificación de esta versión. El pronóstico se atribuye a [Open-Meteo](https://open-meteo.com/en/docs).
 
-## Código, compilación y verificación
+## Mapa del proyecto
 
-- En Android, `model` contiene los datos y reglas de la orden, `viewmodel` coordina las acciones y `ui` reúne las pantallas. `data/local` administra SQLite y los archivos de evidencia. `data/remote` contiene las APIs. `repository` coordina el guardado de órdenes, los catálogos y la sincronización. `connected` reúne la sesión y el trabajo en segundo plano, además de las pantallas de cuenta y sus funciones asociadas.
-- `backend/cuentas` contiene el servicio de usuarios. `backend/acis-microservicio` contiene el servidor de órdenes desarrollado por Claudio y su ampliación para esta entrega. En ambos servicios, `controller` recibe las solicitudes HTTP, `service` aplica las reglas y `repository` consulta la base de datos. Docker usa `backend/Dockerfile`.
+| Carpeta | Qué contiene |
+| --- | --- |
+| `app/src/main/java/cl/acis/app/ui` | Pantallas de órdenes, catálogos y navegación de la app. |
+| `app/src/main/java/cl/acis/app/ui/components` | Campos, selectores y componentes de evidencia compartidos entre pantallas. |
+| `app/src/main/java/cl/acis/app/viewmodel` | Estado y acciones del listado, formulario, detalle, visita y confirmación, más el estado compartido de las órdenes. |
+| `app/src/main/java/cl/acis/app/model` | Datos y reglas de órdenes, etapas y catálogos. |
+| `app/src/main/java/cl/acis/app/data` | Contratos de repositorios, copias SQLite y archivos de evidencia en `local/`, APIs y sus formatos en `remote/`. |
+| `app/src/main/java/cl/acis/app/repository` | Guardado de órdenes y catálogos, y envío de los cambios pendientes al servidor. |
+| `app/src/main/java/cl/acis/app/connected` | Inicio de sesión, funciones de cuenta y trabajo en segundo plano. |
+| `backend/cuentas` | Servicio de usuarios, sesiones y permisos. |
+| `backend/acis-microservicio` | Servicio de órdenes desarrollado por Claudio y ampliado para esta entrega. |
+
+En ambos servicios, `controller` recibe las solicitudes HTTP, `service` aplica las reglas y `repository` consulta la base de datos. Docker usa `backend/Dockerfile`.
+
+## Compilación y verificación
+
 - Abrir la carpeta raíz en Android Studio, sincronizar Gradle y usar el JDK incluido. Para compilar los servidores fuera de Docker se requiere Java 21 o posterior. Disponemos de pruebas locales con H2 y de un recorrido separado con PostgreSQL.
 - La llave JKS de la entrega está en `firma/acis-entrega.jks` en el computador de firma. La configuración de Gradle lee `firma/privada.properties` con la propiedad `password` y usa el alias `acis`. Ambos archivos deben conservarse en un respaldo privado del equipo. El APK del repositorio ya está firmado.
 
@@ -72,4 +86,4 @@ python verification/servicios.py
 python verification/postgres.py
 ~~~
 
-El último comando usa las imágenes construidas por `iniciar-demo.ps1` y crea un proyecto Docker temporal con datos ficticios. El resumen de cobertura cuenta las líneas de modelos, repositorios, ViewModels y lógica de conexión. El informe completo de Gradle también incluye las pantallas. Las verificaciones de entregas anteriores siguen en `verification/`. Para pruebas que instalan aplicaciones en Android, usar un emulador de prueba separado. El [protocolo de verificación](verification/VERIFICACION.md) describe el resguardo de datos.
+El último comando usa las imágenes construidas por `iniciar-demo.ps1` y crea un proyecto Docker temporal con datos ficticios. El resumen de cobertura cuenta las líneas de los modelos, ViewModels, repositorios, acceso local, acceso remoto y lógica de conexión. El informe completo de Gradle también incluye las pantallas. Las verificaciones de entregas anteriores siguen en `verification/`. Para pruebas que instalan aplicaciones en Android, usar un emulador de prueba separado. El [protocolo de verificación](verification/VERIFICACION.md) describe el resguardo de datos.

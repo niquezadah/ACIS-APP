@@ -11,6 +11,7 @@ import kotlinx.coroutines.*
 import java.util.UUID
 import java.text.DateFormat
 import java.util.Date
+import cl.acis.app.ui.components.Field
 
 @Composable
 fun EquipmentPicker(api: FieldApi, site: String?, name: String, error: String?, enabled: Boolean, choose: (String, String) -> Unit) {

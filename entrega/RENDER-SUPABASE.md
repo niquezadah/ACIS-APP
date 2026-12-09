@@ -34,7 +34,7 @@ Compilar con el JDK de Android Studio, la misma llave de firma de la entrega y l
 .\gradlew.bat assembleRelease "-PACIS_ACCOUNTS_URL=https://HOST-CUENTAS/" "-PACIS_FIELD_URL=https://HOST-ORDENES/"
 ```
 
-El APK de nube se genera en `app/build/outputs/apk/release/app-release.apk` como versión `1.0.1`. Puede actualizar el APK firmado de la entrega. Al abrirlo pide iniciar sesión con una cuenta del servidor nuevo. Para probarlo, desconectar el USB y registrar una orden ficticia desde otra conexión.
+El APK de nube se genera en `app/build/outputs/apk/release/app-release.apk` con la versión definida en `app/build.gradle.kts`. Puede actualizar el APK firmado de la entrega. Al abrirlo pide iniciar sesión con una cuenta del servidor nuevo. Para probarlo, desconectar el USB y registrar una orden ficticia desde otra conexión.
 
 En el plan gratis conviene abrir ambos `/health` antes de una demostración. Si se habían suspendido por falta de uso, el primer arranque puede tomar cerca de un minuto.
 

@@ -5,13 +5,17 @@ import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"app/src/main/java"
 REPORT=ROOT/"app/build/reports/coverage/test/debug/report.xml"
+APP_PACKAGE="cl/acis/app/"
+LOGIC_PACKAGES={"model", "data", "repository", "viewmodel", "connected"}
 
 def measure():
     report=ET.parse(REPORT)
     totals=[0,0]
     for pkg in report.findall("package"):
         name=pkg.get("name")
-        if name.split("/")[-1] not in {"model","data","remote","viewmodel","connected"}:
+        if not name.startswith(APP_PACKAGE):
+            continue
+        if name.removeprefix(APP_PACKAGE).split("/", 1)[0] not in LOGIC_PACKAGES:
             continue
         for entry in pkg.findall("sourcefile"):
             path=SOURCE/name/entry.get("name")
