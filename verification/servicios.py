@@ -54,7 +54,10 @@ def run(accounts, field, password):
         users[name]=call(accounts,"/accounts/me",token=login(name))["id"]
     def assign(name,role,scope=""):
         call(accounts,"/accounts/"+users[name]+"/access","PUT",{"role":role,"scope":scope},admin)
+    prior_boss_session=login("jefe")
     assign("jefe","Jefatura")
+    call(accounts,"/accounts/me",token=prior_boss_session,expected=401)
+    call(field,"/field/orders",token=prior_boss_session,expected=401)
     boss=login("jefe")
     site,technician=(str(uuid.uuid4()) for _ in range(2))
     for key,kind in [(site,"sites"),(technician,"technicians")]:
@@ -105,6 +108,8 @@ def run(accounts, field, password):
     no_location=call(field,"/field/orders","POST",without_location,boss)
     assert no_location["plan"].get("latitude") is None and no_location["plan"].get("longitude") is None
     assert call(field,"/field/orders",token=boss)==[no_location]
+    call(accounts,"/accounts/logout","POST",token=boss)
+    call(accounts,"/accounts/me",token=boss,expected=401)
     print("OK: cuentas, permisos, catálogos, visita con y sin ubicación, reintentos, evidencia, conformidad, cierre y eliminación.")
 
 def main():

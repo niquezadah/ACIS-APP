@@ -1,4 +1,4 @@
-package cl.acis.microservicio.field;
+package cl.acis.microservicio.service;
 
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,7 +19,7 @@ public class Identity {
     }
     private final RestClient accounts;
     Identity(@Value("${ACIS_ACCOUNTS_URL:http://127.0.0.1:8081}") String url) { accounts=RestClient.create(url); }
-    User require(String auth) {
+    public User require(String auth) {
         try { return accounts.get().uri("/accounts/me").header("Authorization",auth).retrieve().body(User.class); }
         catch(HttpClientErrorException e) { throw new ResponseStatusException(UNAUTHORIZED); }
         catch(RestClientException e) { throw new ResponseStatusException(SERVICE_UNAVAILABLE); }

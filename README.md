@@ -58,7 +58,7 @@ Las solicitudes privadas llevan el token de sesión. Administración concede per
 ## Código, compilación y verificación
 
 - En Android, `model` contiene los datos y reglas de la orden, `viewmodel` coordina las acciones y `ui` reúne las pantallas. `data/local` administra SQLite y los archivos de evidencia. `data/remote` contiene las APIs. `repository` coordina el guardado de órdenes, los catálogos y la sincronización. `connected` reúne la sesión y el trabajo en segundo plano, además de las pantallas de cuenta y sus funciones asociadas.
-- `backend/cuentas` contiene el servicio de usuarios. `backend/acis-microservicio` contiene el servidor de órdenes desarrollado por Claudio y su ampliación para esta entrega. Ambos servicios se construyen con `backend/Dockerfile`.
+- `backend/cuentas` contiene el servicio de usuarios. `backend/acis-microservicio` contiene el servidor de órdenes desarrollado por Claudio y su ampliación para esta entrega. En ambos servicios, `controller` recibe las solicitudes HTTP, `service` aplica las reglas y `repository` consulta la base de datos. Docker usa `backend/Dockerfile`.
 - Abrir la carpeta raíz en Android Studio, sincronizar Gradle y usar el JDK incluido. Para compilar los servidores fuera de Docker se requiere Java 21 o posterior. Disponemos de pruebas locales con H2 y de un recorrido separado con PostgreSQL.
 - La llave JKS de la entrega está en `firma/acis-entrega.jks` en el computador de firma. La configuración de Gradle lee `firma/privada.properties` con la propiedad `password` y usa el alias `acis`. Ambos archivos deben conservarse en un respaldo privado del equipo. El APK del repositorio ya está firmado.
 

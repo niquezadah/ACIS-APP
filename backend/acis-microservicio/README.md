@@ -60,4 +60,4 @@ curl -i -H "Content-Type: application/json" \
 
 ## Fotografías
 
-El contrato no acepta ni devuelve `photo`, `photos` ni rutas privadas del teléfono; los campos JSON desconocidos se rechazan. `evidenceCount` solo conserva el número declarado para aplicar el límite y exigir evidencia antes de `DONE`; no representa archivos recibidos ni prueba que existan. La carga, transferencia segura, almacenamiento y consulta de imágenes quedan pendientes de un diseño posterior. Android mantiene SQLite como fuente local y conserva allí la asociación de IDs y la cola; la sincronización permanece desactivada desde la interfaz y el ViewModel.
+El contrato de `/api/ordenes` usa `evidenceCount` para validar el número de evidencias declaradas. La app con cuentas usa `/field/orders/{id}/photos/{hash}` para subir y consultar las imágenes. El servicio comprueba el contenido y los permisos de la orden antes de guardarlas en la base. Android conserva las fotos y los avances pendientes en el teléfono y los envía al recuperar la conexión.
