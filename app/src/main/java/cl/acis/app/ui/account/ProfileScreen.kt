@@ -4,7 +4,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -12,20 +11,34 @@ import cl.acis.app.ui.components.CatalogSelector
 import cl.acis.app.ui.components.Choice
 import cl.acis.app.ui.components.ControlShape
 import cl.acis.app.ui.components.Field
+import cl.acis.app.ui.components.OrderPanel
 import cl.acis.app.ui.components.Page
 import cl.acis.app.viewmodel.ProfileViewModel
 
 @Composable
-internal fun ProfileScreen(vm: ProfileViewModel, onExit: () -> Unit, onBack: () -> Unit) {
+internal fun ProfileScreen(vm: ProfileViewModel, onExit: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val profile = state.profile
     Page("Mi cuenta", "${profile.email} · ${profile.role}") {
-        Field("Nombre", state.name, onChange = vm::setName)
-        Button(onClick = vm::saveName, enabled = state.canSaveName, shape = ControlShape) {
-            Text("Guardar nombre")
+        OrderPanel {
+            Field("Nombre", state.name, enabled = !state.busy, onChange = vm::setName)
+            Button(onClick = vm::saveName, enabled = state.canSaveName, shape = ControlShape) {
+                Text("Guardar nombre")
+            }
         }
-        if (state.admin) {
-            Text("Permisos de usuarios", style = MaterialTheme.typography.titleMedium)
+        if (state.message.isNotBlank()) Text(state.message)
+        OutlinedButton(onClick = { vm.logout(onExit) }, enabled = !state.busy, shape = ControlShape) {
+            Text("Cerrar sesión")
+        }
+    }
+}
+
+@Composable
+internal fun UsersScreen(vm: ProfileViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    Page("Usuarios", "Cuentas y permisos") {
+        OrderPanel {
+            if (state.busy) androidx.compose.material3.LinearProgressIndicator()
             CatalogSelector(
                 "Cuenta",
                 state.selected?.id,
@@ -35,9 +48,10 @@ internal fun ProfileScreen(vm: ProfileViewModel, onExit: () -> Unit, onBack: () 
                 !state.busy,
                 select = vm::selectUser
             )
-            if (state.selected != null) {
+            state.selected?.let { user ->
+                Text("Perfil actual · ${user.role}", style = MaterialTheme.typography.bodyMedium)
                 Choice(
-                    "Perfil",
+                    "Nuevo perfil",
                     listOf("Cliente", "Técnico", "Jefatura", "Administrador"),
                     state.role,
                     enabled = !state.busy,
@@ -60,10 +74,10 @@ internal fun ProfileScreen(vm: ProfileViewModel, onExit: () -> Unit, onBack: () 
                     shape = ControlShape
                 ) { Text("Guardar permisos") }
             }
-            TextButton(onClick = vm::refresh, enabled = !state.busy) { Text("Actualizar registros") }
+            OutlinedButton(onClick = vm::refresh, enabled = !state.busy, shape = ControlShape) {
+                Text("Actualizar registros")
+            }
         }
         if (state.message.isNotBlank()) Text(state.message)
-        OutlinedButton(onClick = { vm.logout(onExit) }, enabled = !state.busy) { Text("Cerrar sesión") }
-        TextButton(onClick = onBack) { Text("Volver a las órdenes") }
     }
 }

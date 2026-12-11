@@ -27,12 +27,15 @@ data class Write(
     val photos: List<String>
 )
 
+data class Correction(val revision: Long, val reason: String)
+
 data class Visit(
     val order: OrderResponseDto,
     val plan: Plan,
     val revision: Long,
     val created: Long,
-    val photos: List<String>
+    val photos: List<String>,
+    val correctionReason: String? = null
 )
 
 data class Equipment(
@@ -44,4 +47,4 @@ data class Equipment(
     val lastService: Long
 )
 
-data class Event(val name: String, val action: String, val at: Long)
+data class Event(val name: String, val action: String, val at: Long, val reason: String? = null)

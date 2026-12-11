@@ -30,6 +30,7 @@ import cl.acis.app.ui.components.ControlShape
 import cl.acis.app.ui.components.Field
 import cl.acis.app.ui.components.Info
 import cl.acis.app.ui.components.Page
+import cl.acis.app.ui.components.OrderPanel
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -64,107 +65,116 @@ internal fun OrderForm(
     ) {
         if (c.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         c.readError?.let { CatalogReadError(it, catalogVm::refresh) }
-        CatalogSelector(
-            "Local",
-            o.siteId,
-            sites.find { it.id == o.siteId }?.name ?: o.site,
-            sites.map { it.id to "${it.name} · ${it.address}" },
-            form.errors["site"],
-            c.loaded && c.readError == null && !c.busy && !s.busy
-        ) { id ->
-            sites.find { it.id == id }?.let {
-                val changingSite = it.id != o.siteId
-                val changingAddress = changingSite || it.address != o.address
-                vm.change(
-                    o.copy(
-                        siteId = it.id,
-                        site = it.name,
-                        address = it.address,
-                        siteClient = it.client,
-                        equipment = if (changingSite) "" else o.equipment,
-                        latitude = if (changingAddress) "" else o.latitude,
-                        longitude = if (changingAddress) "" else o.longitude
+        OrderPanel {
+            Text("Local y equipo", style = MaterialTheme.typography.titleMedium)
+            CatalogSelector(
+                "Local",
+                o.siteId,
+                sites.find { it.id == o.siteId }?.name ?: o.site,
+                sites.map { it.id to "${it.name} · ${it.address}" },
+                form.errors["site"],
+                c.loaded && c.readError == null && !c.busy && !s.busy
+            ) { id ->
+                sites.find { it.id == id }?.let {
+                    val changingSite = it.id != o.siteId
+                    val changingAddress = changingSite || it.address != o.address
+                    vm.change(
+                        o.copy(
+                            siteId = it.id,
+                            site = it.name,
+                            address = it.address,
+                            siteClient = it.client,
+                            equipment = if (changingSite) "" else o.equipment,
+                            latitude = if (changingAddress) "" else o.latitude,
+                            longitude = if (changingAddress) "" else o.longitude
+                        )
                     )
+                }
+            }
+            if (c.loaded && sites.isEmpty()) Text("Registra un local activo para crear una orden.")
+            TextButton(onClick = { onManage("sites") }, shape = ControlShape, enabled = !s.busy) {
+                Text(
+                    "Administrar locales"
                 )
             }
-        }
-        if (c.loaded && sites.isEmpty()) Text("Registra un local activo para crear una orden.")
-        TextButton(onClick = { onManage("sites") }, shape = ControlShape, enabled = !s.busy) {
-            Text(
-                "Administrar locales"
-            )
-        }
-        val selectedSite = sites.find { it.id == o.siteId }
-        if (selectedSite != null) {
-            Info("Dirección", selectedSite.address)
-            Info("Cliente o empresa", selectedSite.client)
-        }
-        EquipmentPicker(
-            equipment,
-            selectedSite?.id,
-            o.equipment,
-            form.errors["equipment"],
-            !s.busy,
-            vm::selectEquipment
-        )
-        Field(
-            "Fecha de visita (AAAA-MM-DD)",
-            o.scheduled,
-            form.errors["scheduled"],
-            enabled = !form.saving
-        ) { vm.change(o.copy(scheduled = it)) }
-        Field(
-            "Plazo de atención acordado (horas)",
-            o.slaHours.takeIf { it > 0 }?.toString().orEmpty(),
-            form.errors["sla"],
-            enabled = !form.saving
-        ) { vm.change(o.copy(slaHours = it.toIntOrNull() ?: 0)) }
-        if (addressSite != null && needsCoordinates) {
-            Text(
-                if (locating) "Buscando la ubicación del local…" else "No pudimos ubicar la dirección para consultar el pronóstico.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            if (!locating && o.address.isNotBlank()) TextButton(onClick = vm::lookUpSite, enabled = !s.busy) {
-                Text("Reintentar ubicación")
+            val selectedSite = sites.find { it.id == o.siteId }
+            if (selectedSite != null) {
+                Info("Dirección", selectedSite.address)
+                Info("Cliente o empresa", selectedSite.client)
             }
+            EquipmentPicker(
+                equipment,
+                selectedSite?.id,
+                o.equipment,
+                form.errors["equipment"],
+                !s.busy,
+                vm::selectEquipment
+            )
         }
-        WeatherNotice(o, forecast)
-        CatalogSelector(
-            "Técnico asignado",
-            o.technicianId,
-            technicians.find { it.id == o.technicianId }?.name ?: o.technician,
-            technicians.map { it.id to "${it.name} · ${it.email}" },
-            form.errors["technician"],
-            c.loaded && c.readError == null && !c.busy && !s.busy
-        ) { id ->
-            technicians.find { it.id == id }
-                ?.let { vm.change(o.copy(technicianId = it.id, technician = it.name)) }
+        OrderPanel {
+            Text("Programación y técnico", style = MaterialTheme.typography.titleMedium)
+            Field(
+                "Fecha de visita (AAAA-MM-DD)",
+                o.scheduled,
+                form.errors["scheduled"],
+                enabled = !form.saving
+            ) { vm.change(o.copy(scheduled = it)) }
+            Field(
+                "Plazo de atención acordado (horas)",
+                o.slaHours.takeIf { it > 0 }?.toString().orEmpty(),
+                form.errors["sla"],
+                enabled = !form.saving
+            ) { vm.change(o.copy(slaHours = it.toIntOrNull() ?: 0)) }
+            if (addressSite != null && needsCoordinates) {
+                Text(
+                    if (locating) "Buscando la ubicación del local…" else "No pudimos ubicar la dirección para consultar el pronóstico.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (!locating && o.address.isNotBlank()) TextButton(onClick = vm::lookUpSite, enabled = !s.busy) {
+                    Text("Reintentar ubicación")
+                }
+            }
+            WeatherNotice(o, forecast)
+            CatalogSelector(
+                "Técnico asignado",
+                o.technicianId,
+                technicians.find { it.id == o.technicianId }?.name ?: o.technician,
+                technicians.map { it.id to "${it.name} · ${it.email}" },
+                form.errors["technician"],
+                c.loaded && c.readError == null && !c.busy && !s.busy
+            ) { id ->
+                technicians.find { it.id == id }
+                    ?.let { vm.change(o.copy(technicianId = it.id, technician = it.name)) }
+            }
+            if (c.loaded && technicians.isEmpty()) Text("Registra un técnico activo para crear una orden.")
+            TextButton(
+                onClick = { onManage("technicians") },
+                shape = ControlShape,
+                enabled = !s.busy
+            ) { Text("Administrar técnicos") }
         }
-        if (c.loaded && technicians.isEmpty()) Text("Registra un técnico activo para crear una orden.")
-        TextButton(
-            onClick = { onManage("technicians") },
-            shape = ControlShape,
-            enabled = !s.busy
-        ) { Text("Administrar técnicos") }
-        Choice(
-            "Prioridad",
-            listOf("Normal", "Alta", "Urgente"),
-            o.priority,
-            enabled = !form.saving
-        ) { vm.change(o.copy(priority = it)) }
-        Choice(
-            "Tipo de mantención",
-            listOf("Preventiva", "Correctiva"),
-            o.type,
-            enabled = !form.saving
-        ) { vm.change(o.copy(type = it)) }
-        Field(
-            "Motivo de la visita",
-            o.problem,
-            form.errors["problem"],
-            multiline = true,
-            enabled = !form.saving
-        ) { vm.change(o.copy(problem = it)) }
+        OrderPanel {
+            Text("Tipo y motivo de la visita", style = MaterialTheme.typography.titleMedium)
+            Choice(
+                "Prioridad",
+                listOf("Normal", "Alta", "Urgente"),
+                o.priority,
+                enabled = !form.saving
+            ) { vm.change(o.copy(priority = it)) }
+            Choice(
+                "Tipo de mantención",
+                listOf("Preventiva", "Correctiva"),
+                o.type,
+                enabled = !form.saving
+            ) { vm.change(o.copy(type = it)) }
+            Field(
+                "Motivo de la visita",
+                o.problem,
+                form.errors["problem"],
+                multiline = true,
+                enabled = !form.saving
+            ) { vm.change(o.copy(problem = it)) }
+        }
         Button(
             shape = ControlShape,
             onClick = {

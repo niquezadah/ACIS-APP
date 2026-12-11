@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ internal fun AcisTopBar(onBack: (() -> Unit)?) {
                 Image(
                     painterResource(R.drawable.acis_logo_clean),
                     contentDescription = "Logo ACIS",
-                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(4.dp))
                 )
                 Column {
                     Text(
@@ -59,9 +60,10 @@ internal fun AcisTopBar(onBack: (() -> Unit)?) {
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            containerColor = Color(0xFF103756),
+            scrolledContainerColor = Color(0xFF103756),
+            titleContentColor = Color.White,
+            navigationIconContentColor = Color.White
         )
     )
 }

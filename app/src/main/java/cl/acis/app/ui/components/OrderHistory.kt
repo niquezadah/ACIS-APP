@@ -24,6 +24,7 @@ internal fun OrderHistory(vm: OrderHistoryViewModel, id: Long, revision: Long) {
             val action = Stage.entries.find { it.name == event.action }?.label ?: event.action
             val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(event.at))
             Text("$time · ${event.name} · $action")
+            event.reason?.let { Text(it) }
         }
     }
 }

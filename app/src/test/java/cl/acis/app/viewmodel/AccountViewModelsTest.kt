@@ -124,7 +124,7 @@ class AccountViewModelsTest {
 
     @Test fun profileSavesNameAndOnlyGrantsLinkedRolesWithASelection() = onMain { views ->
         val api = FakeAccounts()
-        val vm = ProfileViewModel(admin, AccountRepository(api), catalogs)
+        val vm = ProfileViewModel(admin, AccountRepository(api), catalogs, manageUsers = true)
         views.put("profile", vm)
         assertEquals(listOf(client), vm.state.value.eligibleUsers)
         vm.selectUser(admin.id)

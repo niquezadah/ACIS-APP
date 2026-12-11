@@ -66,7 +66,8 @@ internal class FieldSync(
             longitude = plan.longitude?.toString().orEmpty(),
             slaHours = plan.slaHours,
             created = visit.created,
-            serverRevision = visit.revision
+            serverRevision = visit.revision,
+            correctionReason = visit.correctionReason
         ).withPhotos(paths)
         return CachedVisit(order, requireNotNull(visit.order.clientOrderId))
     }

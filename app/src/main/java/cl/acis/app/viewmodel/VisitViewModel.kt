@@ -190,7 +190,8 @@ internal class VisitViewModel(
         }
         validation.value = Rules.closing(order)
         if (validation.value.isEmpty()) {
-            save(order.copy(stage = Stage.DONE, departure = System.currentTimeMillis()), onSaved)
+            val departure = if (order.correctionReason == null) System.currentTimeMillis() else order.departure
+            save(order.copy(stage = Stage.DONE, departure = departure, correctionReason = null), onSaved)
         }
     }
 

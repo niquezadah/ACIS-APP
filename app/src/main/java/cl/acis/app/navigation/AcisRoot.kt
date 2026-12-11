@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -35,11 +36,13 @@ import cl.acis.app.viewmodel.SignInViewModel
 import cl.acis.app.viewmodel.VisitViewModel
 
 @Composable
-internal fun AcisRoot() {
+internal fun AcisRoot(onHeaderVisibility: (Boolean) -> Unit) {
     val context = LocalContext.current.applicationContext
     val sessionViewModel = viewModel<SessionViewModel> { SessionViewModel(SessionStorage(context)) }
     val session by sessionViewModel.session.collectAsStateWithLifecycle()
     val active = session
+    val hasHeader = active != null
+    SideEffect { onHeaderVisibility(hasHeader) }
     if (active == null) {
         val signIn = viewModel<SignInViewModel> { SignInViewModel(AccountRepository(Network().accounts)) }
         Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {

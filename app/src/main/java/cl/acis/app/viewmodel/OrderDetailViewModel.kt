@@ -8,6 +8,7 @@ import cl.acis.app.model.Rules
 import cl.acis.app.model.Stage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 internal class OrderDetailViewModel(
     private val session: OrderSession,
@@ -70,6 +71,31 @@ internal class OrderDetailViewModel(
             return
         }
         save(order.copy(stage = Stage.CLOSED))
+    }
+
+    fun returnForCorrection(order: Order, reason: String, onError: (String) -> Unit, onReturned: () -> Unit) {
+        val current = state.value
+        val note = reason.trim()
+        if (current.busy || current.role != "Jefatura" || order.stage != Stage.DONE) return
+        if (note.isBlank() || note.length > 300) return
+
+        viewModelScope.launch {
+            session.whileIdle {
+                try {
+                    val returned = session.repository.returnForCorrection(order, note)
+                    session.update { it.copy(orders = it.orders.map { item -> if (item.id == order.id) returned else item }) }
+                    session.showMessage("Orden devuelta al técnico")
+                    onReturned()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val message = if (e is HttpException && e.code() == 409) {
+                        "La orden cambió. Actualiza el listado antes de volver a intentarlo."
+                    } else "No se pudo devolver la orden. Revisa la conexión y vuelve a intentarlo."
+                    onError(message)
+                }
+            }
+        }
     }
 
     private fun save(order: Order) {

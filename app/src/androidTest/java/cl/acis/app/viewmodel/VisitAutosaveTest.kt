@@ -70,6 +70,35 @@ class VisitAutosaveTest {
         assertEquals(0,repo.saves)
     }
 
+    @Test fun returnedVisitKeepsItsReasonUntilItIsResubmitted() = checkVisit { vm, session, repo ->
+        val returned = repo.order.copy(
+            correctionReason = "Describir la limpieza",
+            arrival = 1000,
+            departure = 2000,
+            diagnosis = "Filtro obstruido",
+            work = "Limpieza inicial",
+            photos = listOf("evidencia.jpg")
+        )
+        repo.order = returned
+        session.update { it.copy(orders = listOf(returned)) }
+        vm.open(returned)
+
+        vm.change(returned.copy(work = "Limpieza y revisión del filtro"))
+        var left = false
+        vm.saveVisitBeforeLeaving(returned.id) { left = true }
+        assertTrue(left)
+        assertEquals("Devuelta para corregir", repo.order.statusLabel)
+        vm.open(repo.order)
+
+        var sent = false
+        vm.finish { sent = true }
+        assertTrue(sent)
+        assertEquals(Stage.DONE, repo.order.stage)
+        assertNull(repo.order.correctionReason)
+        assertEquals(2000L, repo.order.departure)
+        assertEquals(returned.evidencePhotos, repo.order.evidencePhotos)
+    }
+
     @Test fun restoredVisitDraftStaysIndependentFromConfirmationAndCanBeSaved() = checkVisit { _,session,repo ->
         val draft = repo.order.copy(diagnosis = "Avance recuperado")
         val store = ViewModelStore()

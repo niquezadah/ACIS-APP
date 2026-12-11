@@ -32,6 +32,7 @@ El APK entregado usa `127.0.0.1:8080` para las órdenes y `127.0.0.1:8081` para 
 4. Administración asigna el perfil Técnico a la cuenta correspondiente y la vincula con su ficha. Vincula la cuenta Cliente con su local. Después de cambiar permisos, la persona vuelve a iniciar sesión.
 5. El técnico abre su orden mientras tiene conexión. En terreno puede aceptarla, marcar llegada, registrar diagnóstico, trabajo, materiales, hasta diez fotografías y ubicación, y finalizar la visita. Al volver desde el formulario se guarda el avance. La app conserva la visita en el teléfono y envía los cambios pendientes cuando recupera conexión.
 6. El cliente revisa la evidencia de su local y confirma. Jefatura aprueba el cierre. El listado prioriza las abiertas por urgencia y deja las cerradas al final.
+7. Mientras la orden está en revisión, Jefatura puede elegir **Devolver para corregir** y escribir el motivo. La orden vuelve a la agenda del técnico con sus fotos y su avance. El técnico abre **Corregir intervención** y luego **Reenviar para revisión**. El cliente confirma la versión corregida antes del cierre. El historial conserva el motivo de cada devolución.
 
 **Otras acciones.** Jefatura puede reagendar o reasignar una orden que sigue Asignada, eliminar una orden con confirmación y exportar el informe en CSV. El detalle muestra el historial con el nombre de quien realizó cada acción, la duración y el cumplimiento del plazo. El plazo se mide desde la creación de la orden hasta la llegada del técnico. En el selector de equipos aparece la última mantención cerrada. En **Mi cuenta** se puede cambiar el nombre. **Recuperar** permite elegir otra contraseña con la clave personal y entrega una nueva clave de recuperación.
 
@@ -50,10 +51,11 @@ El APK entregado usa `127.0.0.1:8080` para las órdenes y `127.0.0.1:8081` para 
 | Cuentas | `GET` y `PATCH /accounts/me`, `GET /accounts`, `PUT /accounts/{id}/access` | Perfil y permisos por cuenta. |
 | Órdenes, puerto 8080 | `GET` y `POST /field/orders`, `PUT` y `DELETE /field/orders/{id}` | Listar, crear, modificar y eliminar según los permisos. El borrado usa el parámetro `revision`. |
 | Órdenes | `GET /field/orders/{id}/history`, `PUT` y `GET /field/orders/{id}/photos/{hash}` | Historial y evidencia de una OT autorizada. |
+| Órdenes | `POST /field/orders/{id}/return` | Jefatura devuelve una orden en revisión con su motivo y revisión actual. |
 | Catálogos | `GET /field/catalog`, `PUT /field/catalog/{id}`, `GET /field/equipment?site={id}`, `PUT /field/equipment/{id}` | Locales, técnicos y equipos con su ubicación. |
 | Clima | `GET https://api.open-meteo.com/v1/forecast` | Lluvia y viento máximo para el lugar y día de la visita. |
 
-Las solicitudes privadas llevan el token de sesión. Administración concede permisos, Jefatura gestiona la operación, Técnico ve sus asignaciones y Cliente ve su local. El aviso meteorológico se muestra con lluvia prevista o viento desde 40 km/h, un criterio de planificación de esta versión. El pronóstico se atribuye a [Open-Meteo](https://open-meteo.com/en/docs).
+Las solicitudes privadas llevan el token de sesión. Administración concede permisos en **Usuarios** y consulta órdenes. Jefatura gestiona la operación desde **Órdenes** y **Locales**. Técnico ve sus asignaciones en **Agenda** y sus intervenciones enviadas en **Historial**. Cliente ve las órdenes de **Mi local**. El aviso meteorológico se muestra con lluvia prevista o viento desde 40 km/h, un criterio de planificación de esta versión. El pronóstico se atribuye a [Open-Meteo](https://open-meteo.com/en/docs).
 
 ## Mapa del proyecto
 

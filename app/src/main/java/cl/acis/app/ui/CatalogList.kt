@@ -25,6 +25,7 @@ internal fun CatalogList(
     technicians: Boolean,
     state: CatalogState,
     vm: CatalogViewModel,
+    onTechnicians: (() -> Unit)? = null,
     edit: (String) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -64,7 +65,9 @@ internal fun CatalogList(
                 fontWeight = FontWeight.Bold
             )
         }
-        item { Text("Administra los registros disponibles al crear una orden.") }
+        if (onTechnicians != null) item {
+            OutlinedButton(onClick = onTechnicians, shape = ControlShape) { Text("Administrar técnicos") }
+        }
         if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (state.readError != null) item { CatalogReadError(state.readError, vm::refresh) }
         item {

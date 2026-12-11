@@ -30,6 +30,7 @@ import cl.acis.app.ui.OrderForm
 import cl.acis.app.ui.OrderList
 import cl.acis.app.ui.VisitForm
 import cl.acis.app.ui.account.ProfileScreen
+import cl.acis.app.ui.account.UsersScreen
 import cl.acis.app.ui.components.AcisTopBar
 import cl.acis.app.ui.components.ResolveConflict
 import cl.acis.app.viewmodel.EquipmentViewModel
@@ -62,7 +63,10 @@ internal fun AppNavigation(
     val sync by session.syncState.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    val route = entry?.destination?.route ?: Routes.ORDERS
+    val tabs = remember(s.role) { tabsFor(s.role) }
+    val start = tabs.first().route
+    val route = entry?.destination?.route ?: start
+    val onTab = tabs.any { it.route == route }
     val weather = remember { ForecastRepository(weatherApi) }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     fun goBack() {
@@ -87,7 +91,16 @@ internal fun AppNavigation(
         }
     }
     Scaffold(
-        topBar = { AcisTopBar(if (route == Routes.ORDERS) null else ::goBack) },
+        topBar = { AcisTopBar(if (onTab) null else ::goBack) },
+        bottomBar = {
+            if (onTab && !keyboardVisible) RoleNavigation(tabs, route) { destination ->
+                if (destination != route) nav.navigate(destination) {
+                    popUpTo(start) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
@@ -99,7 +112,7 @@ internal fun AppNavigation(
                 if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 NavHost(
                     navController = nav,
-                    startDestination = Routes.ORDERS,
+                    startDestination = start,
                     modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.background),
                     enterTransition = {
                         slideInHorizontally(
@@ -138,32 +151,45 @@ internal fun AppNavigation(
                         val profile = viewModel<ProfileViewModel> {
                             ProfileViewModel(store.session.profile, store.accounts, store.catalogs)
                         }
-                        ProfileScreen(profile, onExit = { session.change(null) }) { nav.popBackStack() }
+                        ProfileScreen(profile, onExit = { session.change(null) })
                     }
-                    composable(Routes.ORDERS) {
-                        OrderList(
-                            s,
-                            orders,
-                            sync.status,
-                            {
-                                sync.conflict?.let { id ->
-                                    ResolveConflict(id, sync.resolving) { orderId, uri ->
-                                        session.resolve(orderId, uri, orders::notify)
+                    if (s.role == "Administrador") composable(Routes.USERS) {
+                        val profile = viewModel<ProfileViewModel> {
+                            ProfileViewModel(store.session.profile, store.accounts, store.catalogs, manageUsers = true)
+                        }
+                        UsersScreen(profile)
+                    }
+                    val orderTabs = if (s.role == "Técnico") listOf(Routes.ORDERS, Routes.HISTORY) else listOf(Routes.ORDERS)
+                    orderTabs.forEach { destination ->
+                        composable(destination) {
+                            OrderList(
+                                s,
+                                orders,
+                                sync.status,
+                                {
+                                    sync.conflict?.let { id ->
+                                        ResolveConflict(id, sync.resolving) { orderId, uri ->
+                                            session.resolve(orderId, uri, orders::notify)
+                                        }
                                     }
-                                }
-                            },
-                            account = { nav.navigate(Routes.ACCOUNT) },
-                            onOpen = { nav.navigate(Routes.detail(it)) },
-                            onNew = {
-                                form.change(
-                                    Order(
-                                        creationKey = java.util.UUID.randomUUID().toString()
+                                },
+                                onOpen = { nav.navigate(Routes.detail(it)) },
+                                onNew = {
+                                    form.change(
+                                        Order(
+                                            creationKey = java.util.UUID.randomUUID().toString()
+                                        )
                                     )
-                                )
-                                nav.navigate(Routes.ORDER_FORM)
-                            },
-                            onCatalog = { nav.navigate(Routes.catalog(it)) }
-                        )
+                                    nav.navigate(Routes.ORDER_FORM)
+                                },
+                                history = destination == Routes.HISTORY
+                            )
+                        }
+                    }
+                    if (s.role == "Jefatura") composable(Routes.SITES) {
+                        CatalogList(false, catalogState, catalogVm, onTechnicians = {
+                            nav.navigate(Routes.catalog("technicians"))
+                        }) { id -> nav.navigate(Routes.catalogForm("sites", id)) }
                     }
                     composable(Routes.ORDER_FORM) {
                         val equipment = viewModel<EquipmentViewModel> { EquipmentViewModel(store.equipment) }
@@ -216,7 +242,7 @@ internal fun AppNavigation(
                                 detail,
                                 history,
                                 forecast,
-                                onDeleted = { nav.popBackStack(Routes.ORDERS, false) }) { target ->
+                                onDeleted = { nav.popBackStack() }) { target ->
                                 when (target) {
                                     DetailAction.EDIT -> {
                                         form.change(order)
@@ -258,7 +284,7 @@ internal fun AppNavigation(
                     }
                 }
                 // Registrado después de NavHost para unificar el retroceso de Android y Volver.
-                BackHandler(enabled = route != Routes.ORDERS && !keyboardVisible) { goBack() }
+                BackHandler(enabled = route != start && !keyboardVisible) { goBack() }
             }
         }
     }

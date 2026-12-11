@@ -5,6 +5,9 @@ import android.net.Uri
 internal object Routes {
     const val ORDERS = "orders"
     const val ACCOUNT = "account"
+    const val USERS = "users"
+    const val SITES = "sites"
+    const val HISTORY = "history"
     const val ORDER_FORM = "new"
     const val CATALOG_PREFIX = "catalog/"
     const val CATALOG = "${CATALOG_PREFIX}{kind}"

@@ -29,6 +29,9 @@ interface FieldApi {
     @PUT("field/orders/{id}")
     suspend fun update(@Path("id") id: Long, @Body request: Write): Visit
 
+    @POST("field/orders/{id}/return")
+    suspend fun returnForCorrection(@Path("id") id: Long, @Body request: Correction): Visit
+
     @DELETE("field/orders/{id}")
     suspend fun delete(@Path("id") id: Long, @Query("revision") rev: Long)
 

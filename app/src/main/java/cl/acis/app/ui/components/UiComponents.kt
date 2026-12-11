@@ -28,6 +28,39 @@ import cl.acis.app.model.coordinatesForMaps
 internal val ControlShape = RoundedCornerShape(6.dp)
 
 @Composable
+internal fun OrderPanel(
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (highlighted) colors.primaryContainer else colors.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+internal fun CorrectionNotice(reason: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ControlShape,
+        color = colors.errorContainer,
+        contentColor = colors.onErrorContainer
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Devuelta para corregir", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(reason, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
 internal fun Page(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),

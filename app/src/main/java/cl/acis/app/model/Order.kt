@@ -31,8 +31,16 @@ data class Order(
  val customer: String = "",
  val feedback: String = "",
  val photos: List<String> = emptyList(),
- val customerConfirmed: Boolean = false
+ val customerConfirmed: Boolean = false,
+ val correctionReason: String? = null
 ) : java.io.Serializable {
+ val statusLabel: String
+  get() = when {
+   correctionReason != null -> "Devuelta para corregir"
+   stage == Stage.DONE && customerConfirmed -> "Por aprobar"
+   else -> stage.label
+  }
+
  val evidencePhotos: List<String>
   get() = if (photos.isNotEmpty()) photos
   else listOf(photo).filter { it.isNotBlank() }

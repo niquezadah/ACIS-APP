@@ -46,7 +46,8 @@ internal data class ProfileState(
 internal class ProfileViewModel(
     profile: Profile,
     private val accounts: AccountRepository,
-    private val catalogs: CatalogRepository
+    private val catalogs: CatalogRepository,
+    private val manageUsers: Boolean = false
 ) : ViewModel() {
     private val mutable = MutableStateFlow(ProfileState(profile))
     val state = mutable.asStateFlow()
@@ -56,7 +57,7 @@ internal class ProfileViewModel(
     fun refresh() = request {
         val profile = accounts.profile()
         mutable.update { it.copy(name = profile.name) }
-        if (state.value.admin) {
+        if (manageUsers && state.value.admin) {
             val users = accounts.users()
             mutable.update { it.copy(users = users) }
             val catalog = catalogs.read()
@@ -70,7 +71,9 @@ internal class ProfileViewModel(
         mutable.update { it.copy(selected = user, role = user.role, link = user.scope) }
     }
 
-    fun selectRole(role: String) = mutable.update { it.copy(role = role, link = "") }
+    fun selectRole(role: String) = mutable.update {
+        if (it.role == role) it else it.copy(role = role, link = it.selected?.takeIf { user -> user.role == role }?.scope.orEmpty())
+    }
     fun selectLink(id: String) = mutable.update { it.copy(link = id) }
 
     fun saveName() {
@@ -89,7 +92,7 @@ internal class ProfileViewModel(
         request {
             accounts.updateAccess(user.id, input.role, input.link)
             val users = accounts.users()
-            mutable.update { it.copy(users = users, selected = null, message = "Permisos guardados") }
+            mutable.update { it.copy(users = users, selected = null, message = "Permisos guardados. La persona debe volver a iniciar sesión.") }
         }
     }
 

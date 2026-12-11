@@ -7,6 +7,7 @@ import cl.acis.app.data.OrderRepository
 import cl.acis.app.data.local.CachedVisit
 import cl.acis.app.data.local.FieldDatabase
 import cl.acis.app.data.local.FieldPhotoFiles
+import cl.acis.app.data.remote.Correction
 import cl.acis.app.data.remote.Network
 import cl.acis.app.data.remote.Plan
 import cl.acis.app.data.remote.Session
@@ -76,6 +77,12 @@ internal class FieldStore(
     override suspend fun delete(id: Long) = serial {
         api.delete(id, database.revisionForDeletion(id))
         database.deleteVisit(id)
+    }
+
+    override suspend fun returnForCorrection(order: Order, reason: String): Order = serial {
+        val visit = api.returnForCorrection(order.id, Correction(order.serverRevision, reason))
+        synchronizer.cache(visit)
+        database.order(order.id)
     }
 
     override suspend fun sync() = serial { synchronizer.sync() }

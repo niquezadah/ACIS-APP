@@ -2,7 +2,6 @@ package cl.acis.app.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,9 +23,12 @@ import java.util.Date
 import java.util.Locale
 import cl.acis.app.ui.components.ActionIcon
 import cl.acis.app.ui.components.ControlShape
+import cl.acis.app.ui.components.CorrectionNotice
 import cl.acis.app.ui.components.CoordinateInfo
 import cl.acis.app.ui.components.Info
+import cl.acis.app.ui.components.Field
 import cl.acis.app.ui.components.OrderHistory
+import cl.acis.app.ui.components.OrderPanel
 import cl.acis.app.ui.components.Page
 import cl.acis.app.ui.components.Photos
 import cl.acis.app.ui.components.WeatherNotice
@@ -44,8 +46,33 @@ internal fun OrderDetail(
     open: (DetailAction) -> Unit
 ) {
     var confirmDelete by rememberSaveable(o.id) { mutableStateOf(false) }
+    var confirmReturn by rememberSaveable(o.id) { mutableStateOf(false) }
+    var reason by rememberSaveable(o.id) { mutableStateOf("") }
+    var returnError by rememberSaveable(o.id) { mutableStateOf<String?>(null) }
+    if (confirmReturn && s.role == "Jefatura" && o.stage == Stage.DONE) AlertDialog(
+        shape = MaterialTheme.shapes.large,
+        onDismissRequest = { if (!s.busy) confirmReturn = false },
+        title = { Text("Devolver para corregir") },
+        text = {
+            Field("¿Qué debe corregir el técnico?", reason, error = returnError, multiline = true, enabled = !s.busy) {
+                reason = it.take(300)
+                returnError = null
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !s.busy && reason.isNotBlank(), onClick = {
+                vm.returnForCorrection(o, reason, onError = { returnError = it }) {
+                    confirmReturn = false
+                    reason = ""
+                }
+            }) { Text("Devolver orden") }
+        },
+        dismissButton = {
+            TextButton(enabled = !s.busy, onClick = { confirmReturn = false }) { Text("Cancelar") }
+        }
+    )
     if (confirmDelete && s.role == "Jefatura") AlertDialog(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.large,
         onDismissRequest = { if (!s.busy) confirmDelete = false },
         icon = {
             Icon(
@@ -72,62 +99,87 @@ internal fun OrderDetail(
             }
         }
     )
-    Page("OT ${o.id.toString().padStart(4, '0')}", o.site) {
-        OrderTimeline(o.stage)
-        OrderHistory(history, o.id, o.serverRevision)
-        Info("Visita programada", o.scheduled)
-        if (o.created > 0) Info("Plazo de atención", serviceDeadline(o, System.currentTimeMillis()))
-        if (s.role == "Técnico" || s.role == "Jefatura") WeatherNotice(o, forecast)
-        Info("Equipo", o.equipment)
-        Info("Dirección", o.address)
-        Info(
-            "Asignación",
-            "${o.technician} · ${o.priority} · ${o.type}"
-        )
-        Info("Motivo", o.problem)
-        HorizontalDivider()
-        Info("Llegada", time(o.arrival))
-        Info("Salida", time(o.departure))
-        if (o.departure > 0) Info(
-            "Tiempo de atención",
-            "${(o.departure - o.arrival) / 60000} minutos"
-        )
-        if (o.location.isNotBlank()) CoordinateInfo("Ubicación registrada", o.location)
-        if (o.diagnosis.isNotBlank()) Info("Diagnóstico", o.diagnosis)
-        if (o.work.isNotBlank()) Info("Trabajo realizado", o.work)
-        if (o.materials.isNotBlank()) Info("Materiales", o.materials)
-        Photos(o.evidencePhotos)
-        if (o.customer.isNotBlank()) {
-            Info("Conformidad registrada por", o.customer)
-            Info("Observaciones", o.feedback)
-        }
-        if (s.role == "Técnico") when (o.stage) {
-            Stage.ASSIGNED -> Button(
+    Page(o.site, "OT ${o.id.toString().padStart(4, '0')} · ${o.equipment}") {
+        OrderPanel(highlighted = true) {
+            if (o.correctionReason != null) CorrectionNotice(o.correctionReason)
+            else Text(o.statusLabel, style = MaterialTheme.typography.titleMedium)
+            when {
+                s.role == "Técnico" && o.stage == Stage.ASSIGNED -> Button(
+                    shape = ControlShape,
+                    enabled = !s.busy,
+                    onClick = { vm.advance(o, Stage.ACCEPTED) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aceptar orden") }
+                s.role == "Técnico" && o.stage == Stage.ACCEPTED -> Button(
+                    shape = ControlShape,
+                    enabled = !s.busy,
+                    onClick = { vm.advance(o, Stage.ACTIVE) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Registrar llegada e iniciar") }
+                s.role == "Técnico" && o.stage == Stage.ACTIVE -> Button(
+                    shape = ControlShape,
+                    enabled = !s.busy,
+                    onClick = { open(DetailAction.VISIT) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (o.correctionReason == null) "Registrar intervención" else "Corregir intervención") }
+                s.role == "Cliente" && o.stage == Stage.DONE && !o.customerConfirmed -> Button(
+                    shape = ControlShape,
+                    enabled = !s.busy,
+                    onClick = { open(DetailAction.CONFIRM) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Revisar y confirmar trabajo") }
+                s.role == "Jefatura" && o.stage == Stage.DONE && o.customerConfirmed -> Button(
+                    shape = ControlShape,
+                    enabled = !s.busy,
+                    onClick = { vm.approveAndClose(o.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aprobar y cerrar") }
+                s.role == "Jefatura" && o.stage == Stage.ASSIGNED -> OutlinedButton(
+                    onClick = { open(DetailAction.EDIT) },
+                    enabled = !s.busy,
+                    shape = ControlShape
+                ) { Text("Editar o reagendar orden") }
+            }
+            if (s.role == "Jefatura" && o.stage == Stage.DONE) OutlinedButton(
                 shape = ControlShape,
-                onClick = { vm.advance(o, Stage.ACCEPTED) },
+                onClick = {
+                    returnError = null
+                    confirmReturn = true
+                },
                 enabled = !s.busy,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Aceptar orden") }
-
-            Stage.ACCEPTED -> Button(
-                shape = ControlShape,
-                onClick = { vm.advance(o, Stage.ACTIVE) },
-                enabled = !s.busy,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Registrar llegada e iniciar") }
-
-            Stage.ACTIVE -> Button(
-                shape = ControlShape,
-                onClick = { open(DetailAction.VISIT) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Registrar intervención") }
-
-            else -> Unit
+            ) { Text("Devolver para corregir") }
         }
-        if (s.role == "Jefatura" && o.stage == Stage.ASSIGNED) OutlinedButton(
-            onClick = { open(DetailAction.EDIT) },
-            shape = ControlShape
-        ) { Text("Editar o reagendar orden") }
+        OrderPanel { OrderTimeline(o) }
+        OrderPanel {
+            Text("Datos de la visita", style = MaterialTheme.typography.titleMedium)
+            Info("Visita programada", o.scheduled)
+            if (o.created > 0) Info("Plazo de atención", serviceDeadline(o, System.currentTimeMillis()))
+            if (s.role == "Técnico" || s.role == "Jefatura") WeatherNotice(o, forecast)
+            Info("Equipo", o.equipment)
+            Info("Dirección", o.address)
+            Info("Asignación", "${o.technician} · ${o.priority} · ${o.type}")
+            Info("Motivo", o.problem)
+            HorizontalDivider()
+            Info("Llegada", time(o.arrival))
+            Info("Salida", time(o.departure))
+            if (o.departure > 0) Info("Tiempo de atención", "${(o.departure - o.arrival) / 60000} minutos")
+        }
+        if (o.diagnosis.isNotBlank() || o.work.isNotBlank() || o.materials.isNotBlank() ||
+            o.evidencePhotos.isNotEmpty() || o.location.isNotBlank() || o.customer.isNotBlank()
+        ) OrderPanel {
+            Text("Resumen de la visita", style = MaterialTheme.typography.titleMedium)
+            if (o.location.isNotBlank()) CoordinateInfo("Ubicación registrada", o.location)
+            if (o.diagnosis.isNotBlank()) Info("Diagnóstico", o.diagnosis)
+            if (o.work.isNotBlank()) Info("Trabajo realizado", o.work)
+            if (o.materials.isNotBlank()) Info("Materiales", o.materials)
+            Photos(o.evidencePhotos)
+            if (o.customer.isNotBlank()) {
+                Info("Conformidad registrada por", o.customer)
+                Info("Observaciones", o.feedback)
+            }
+        }
+        OrderPanel { OrderHistory(history, o.id, o.serverRevision) }
         if (s.role == "Jefatura") Button(
             shape = ControlShape,
             enabled = !s.busy,
@@ -140,24 +192,6 @@ internal fun OrderDetail(
         ) {
             ActionIcon(R.drawable.ic_delete_order)
             Text("Eliminar orden")
-        }
-        if (o.stage == Stage.DONE) {
-            if (o.customerConfirmed) {
-                Text("Pendiente de aprobación de Jefatura")
-                if (s.role == "Jefatura") Button(
-                    shape = ControlShape,
-                    onClick = { vm.approveAndClose(o.id) },
-                    enabled = !s.busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Aprobar y cerrar") }
-            } else if (s.role == "Cliente") {
-                Button(
-                    shape = ControlShape,
-                    onClick = { open(DetailAction.CONFIRM) },
-                    enabled = !s.busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Revisar y confirmar trabajo") }
-            }
         }
     }
 }
