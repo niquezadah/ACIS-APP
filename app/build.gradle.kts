@@ -24,8 +24,8 @@ android {
  compileSdk { version = release(37) }
  defaultConfig {
   applicationId = "cl.acis.app"; minSdk = 26; targetSdk = 37
-  versionCode = 5
-  versionName = "1.0.3"
+  versionCode = 6
+  versionName = "1.0.4"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   buildConfigField("String", "FIELD_URL", "\""+(cloudOrders ?: "http://127.0.0.1:8080/")+"\"")
   buildConfigField("String", "ACCOUNTS_URL", "\""+(cloudAccounts ?: "http://127.0.0.1:8081/")+"\"")

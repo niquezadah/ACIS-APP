@@ -26,6 +26,8 @@ El celular usa HTTPS para llamar a Cuentas y Órdenes en Render. Cada servicio g
 3. En **Environment → Secret Files** de cada servicio, agregar el certificado de su base con el nombre `supabase-ca.cer`. Render lo deja disponible dentro del contenedor en `/etc/secrets/supabase-ca.cer`. Volver a desplegar con el archivo y las variables definitivas. El primer despliegue puede fallar mientras falte el certificado.
 4. Abrir `/health` en cada URL pública. El código HTTP **200** confirma que ese servidor está levantado y llega a su base. Probar el ingreso y el listado de órdenes antes de compartir el APK.
 
+Al actualizar los servicios existentes, el Blueprint conserva las variables y certificados configurados. El Dockerfile en la raíz cubre los despliegues que Render inicie con el contexto anterior, mientras se aplica la configuración de `backend/`. La migración de devolución agrega campos opcionales a órdenes e historial.
+
 ## APK para el celular
 
 Compilar con el JDK de Android Studio, la misma llave de firma de la entrega y las dos URLs HTTPS. Cada URL termina en una barra. Las claves de PostgreSQL y de Administración se ingresan en el panel privado de Render.

@@ -1,0 +1,7 @@
+**
+!backend/
+!backend/acis-microservicio/
+!backend/cuentas/
+!backend/*/pom.xml
+!backend/*/src/
+!backend/*/src/**
