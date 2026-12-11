@@ -21,7 +21,7 @@ public class Identity {
         }
 
         boolean sees(UUID technician, UUID site) {
-            return manager() || ("Técnico".equals(role) && technician.toString().equals(scope))
+            return manager() || admin() || ("Técnico".equals(role) && technician.toString().equals(scope))
                     || ("Cliente".equals(role) && site.toString().equals(scope));
         }
     }

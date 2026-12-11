@@ -1,6 +1,7 @@
 package cl.acis.microservicio.service;
 
 import cl.acis.microservicio.dto.FieldDtos.Event;
+import cl.acis.microservicio.dto.FieldDtos.Correction;
 import cl.acis.microservicio.dto.FieldDtos.Plan;
 import cl.acis.microservicio.dto.FieldDtos.Visit;
 import cl.acis.microservicio.dto.FieldDtos.Write;
@@ -81,6 +82,7 @@ public class FieldOrderService {
 
         Visit old = visit(current);
         checkUpdate(user.role(), old, write);
+        if (current.correctionReason() != null) write.order().setDeparture(old.order().departure());
         if (write.photos().size() != write.order().getEvidenceCount()) throw new ResponseStatusException(BAD_REQUEST);
         for (String digest : write.photos()) {
             if (!fieldOrders.hasPhoto(id, digest)) throw new ResponseStatusException(BAD_REQUEST);
@@ -88,9 +90,27 @@ public class FieldOrderService {
         Plan plan = write.plan();
         if (user.manager() && old.order().stage() == Stage.ASSIGNED) select(plan, write.order());
         orders.update(id, write.order());
-        fieldOrders.update(id, plan);
+        boolean resubmitted = current.correctionReason() != null && write.order().getStage() == Stage.DONE;
+        fieldOrders.update(id, plan, resubmitted ? null : current.correctionReason());
         fieldOrders.replacePhotos(id, write.photos());
-        log(write.operation(), user, id, current.revision() + 1, write.order().getStage().name());
+        log(write.operation(), user, id, current.revision() + 1,
+            resubmitted ? "Reenvío a revisión" : write.order().getStage().name());
+        return visit(access(user, id, false));
+    }
+
+    @Transactional
+    public Visit returnForCorrection(User user, long id, Correction correction) {
+        if (!user.manager()) throw new ResponseStatusException(FORBIDDEN);
+        Assignment current = access(user, id, true);
+        if (current.revision() != correction.revision() || orders.findById(id).stage() != Stage.DONE) {
+            throw new ResponseStatusException(CONFLICT);
+        }
+        String reason = correction.reason().strip();
+        if (reason.isEmpty()) throw new ResponseStatusException(BAD_REQUEST);
+        orders.reopenForCorrection(id);
+        fieldOrders.update(id, current.plan(), reason);
+        fieldOrders.log(UUID.randomUUID(), user.id(), id, current.revision() + 1,
+            "Devolución para corregir", System.currentTimeMillis(), user.name(), reason);
         return visit(access(user, id, false));
     }
 
@@ -137,11 +157,11 @@ public class FieldOrderService {
 
     private Visit visit(Assignment assignment) {
         return new Visit(orders.findById(assignment.id()), assignment.plan(), assignment.revision(),
-            assignment.created(), fieldOrders.photos(assignment.id()));
+            assignment.created(), fieldOrders.photos(assignment.id()), assignment.correctionReason());
     }
 
     private void log(UUID operation, User user, long id, long revision, String action) {
-        fieldOrders.log(operation, user.id(), id, revision, action, System.currentTimeMillis(), user.name());
+        fieldOrders.log(operation, user.id(), id, revision, action, System.currentTimeMillis(), user.name(), null);
     }
 
     private void select(Plan plan, OrderRequest order) {

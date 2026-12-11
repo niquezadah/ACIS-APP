@@ -1,6 +1,7 @@
 package cl.acis.microservicio.controller;
 
 import cl.acis.microservicio.dto.FieldDtos.Event;
+import cl.acis.microservicio.dto.FieldDtos.Correction;
 import cl.acis.microservicio.dto.FieldDtos.Visit;
 import cl.acis.microservicio.dto.FieldDtos.Write;
 import cl.acis.microservicio.service.FieldOrderService;
@@ -41,6 +42,12 @@ public class FieldOrderController {
     @DeleteMapping("/{id}")
     public void delete(@RequestHeader("Authorization") String authorization, @PathVariable long id, @RequestParam long revision) {
         orders.delete(identity.require(authorization), id, revision);
+    }
+
+    @PostMapping("/{id}/return")
+    public Visit returnForCorrection(@RequestHeader("Authorization") String authorization, @PathVariable long id,
+                                     @Valid @RequestBody Correction correction) {
+        return orders.returnForCorrection(identity.require(authorization), id, correction);
     }
 
     @PutMapping("/{id}/photos/{hash}")

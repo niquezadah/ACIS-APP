@@ -97,9 +97,43 @@ def run(accounts, field, password):
     step(tech,[digest],stage="DONE",departure=2000,diagnosis="Revisión del equipo",work="Limpieza del filtro",evidenceCount=1)
     assert call(field,path+"/photos/"+digest,token=client)==image
     call(field,path+"/photos/"+digest,token=other,expected=404)
+    assert call(field,"/field/orders",token=admin)[0]["order"]["id"] == ident
+    return_path = path + "/return"
+    reason = "Agregar una foto de la instalación"
+    def return_request(note=reason):
+        return {"revision": record["revision"], "reason": note}
+    call(field, return_path, "POST", return_request(), client, expected=403)
+    call(field, return_path, "POST", return_request(), tech, expected=403)
+    call(field, return_path, "POST", return_request(), admin, expected=403)
+    call(field, return_path, "POST", return_request("   "), boss, expected=400)
+    record = call(field, return_path, "POST", return_request(), boss)
+    assert record["order"]["stage"] == "ACTIVE" and record["correctionReason"] == reason
+    step(tech,[digest],work="Limpieza y revisión del filtro")
+    assert record["correctionReason"] == reason
+    step(tech,[digest],stage="DONE")
+    assert record.get("correctionReason") is None
+    step(client,[digest],customer="Local de prueba",customerConfirmed=True)
+    stale_close = write(record["revision"], {**record["order"], "stage": "CLOSED"}, [digest])
+    correction = return_request("Completar el detalle del diagnóstico")
+    record = call(field, return_path, "POST", correction, boss)
+    assert record["revision"] == correction["revision"] + 1
+    assert call(field,"/field/orders",token=tech)[0]["correctionReason"] == correction["reason"]
+    assert not record["order"]["customerConfirmed"] and not record["order"]["customer"]
+    assert record["photos"] == [digest]
+    call(field, return_path, "POST", correction, boss, expected=409)
+    call(field, path, "PUT", stale_close, boss, expected=409)
+    step(tech,[digest],stage="DONE",diagnosis="Filtro sucio y flujo de aire reducido",departure=3000)
+    assert record.get("correctionReason") is None and record["order"]["departure"] == 2000
+    call(field, path, "PUT", write(record["revision"], {**record["order"], "stage": "CLOSED"}, [digest]), boss, expected=409)
     step(client,[digest],customer="Local de prueba",customerConfirmed=True)
     step(boss,[digest],stage="CLOSED")
-    assert call(field,path+"/history",token=client)[-1]["name"]=="jefe prueba"
+    call(field, return_path, "POST", return_request(), boss, expected=409)
+    history = call(field,path+"/history",token=client)
+    assert history[-1]["name"] == "jefe prueba"
+    assert [event["reason"] for event in history if event["action"] == "Devolución para corregir"] == [
+        reason, correction["reason"]
+    ]
+    assert sum(event["action"] == "Reenvío a revisión" for event in history) == 2
     assert call(field,"/field/equipment?site="+site,token=boss)[0]["lastService"]==2000
     call(field,path+"?revision="+str(record["revision"]),"DELETE",token=boss)
     assert call(field,"/field/orders",token=client)==[]
@@ -110,7 +144,7 @@ def run(accounts, field, password):
     assert call(field,"/field/orders",token=boss)==[no_location]
     call(accounts,"/accounts/logout","POST",token=boss)
     call(accounts,"/accounts/me",token=boss,expected=401)
-    print("OK: cuentas, permisos, catálogos, visita con y sin ubicación, reintentos, evidencia, conformidad, cierre y eliminación.")
+    print("OK: cuentas, permisos, catálogos, ubicación, reintentos, evidencia, devolución, reenvío, conformidad, cierre y eliminación.")
 
 def main():
     ap,fp=port(),port()

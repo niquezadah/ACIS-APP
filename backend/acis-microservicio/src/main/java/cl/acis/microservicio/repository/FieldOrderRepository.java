@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class FieldOrderRepository {
-    public record Assignment(long id, Plan plan, long revision, long created) {}
+    public record Assignment(long id, Plan plan, long revision, long created, String correctionReason) {}
 
     private final JdbcTemplate db;
 
@@ -30,15 +30,19 @@ public class FieldOrderRepository {
     }
 
     public void insert(long id, Plan plan, long created) {
-        db.update("insert into assignments values(?,?,?,?,?,?,?,?,?)", id, plan.technician(), plan.site(),
+        db.update("""
+            insert into assignments(order_id,technician,site,revision,scheduled,latitude,longitude,sla_hours,created_at)
+            values(?,?,?,?,?,?,?,?,?)
+            """, id, plan.technician(), plan.site(),
             1, plan.scheduled(), plan.latitude(), plan.longitude(), plan.slaHours(), created);
     }
 
-    public void update(long id, Plan plan) {
+    public void update(long id, Plan plan, String correctionReason) {
         db.update("""
             update assignments set technician=?,site=?,scheduled=?,latitude=?,longitude=?,sla_hours=?,
-              revision=revision+1 where order_id=?
-            """, plan.technician(), plan.site(), plan.scheduled(), plan.latitude(), plan.longitude(), plan.slaHours(), id);
+              revision=revision+1,correction_reason=? where order_id=?
+            """, plan.technician(), plan.site(), plan.scheduled(), plan.latitude(), plan.longitude(),
+            plan.slaHours(), correctionReason, id);
     }
 
     public void delete(long id) {
@@ -78,22 +82,23 @@ public class FieldOrderRepository {
             Long.class, operation, accountId).stream().findFirst();
     }
 
-    public void log(UUID operation, UUID accountId, long orderId, long revision, String action, long time, String name) {
+    public void log(UUID operation, UUID accountId, long orderId, long revision, String action, long time, String name, String reason) {
         db.update("""
-            insert into changes(operation,account,order_id,revision,action,recorded_at,actor_name)
-            values(?,?,?,?,?,?,?)
-            """, operation, accountId, orderId, revision, action, time, name);
+            insert into changes(operation,account,order_id,revision,action,recorded_at,actor_name,reason)
+            values(?,?,?,?,?,?,?,?)
+            """, operation, accountId, orderId, revision, action, time, name, reason);
     }
 
     public List<Event> history(long id) {
-        return db.query("select actor_name,action,recorded_at from changes where order_id=? order by revision",
-            (row, index) -> new Event(row.getString(1), row.getString(2), row.getLong(3)), id);
+        return db.query("select actor_name,action,recorded_at,reason from changes where order_id=? order by revision",
+            (row, index) -> new Event(row.getString(1), row.getString(2), row.getLong(3), row.getString(4)), id);
     }
 
     private Assignment assignment(ResultSet row, int index) throws SQLException {
         var plan = new Plan(row.getObject("site", UUID.class), row.getObject("technician", UUID.class),
             row.getString("scheduled"), row.getObject("latitude", Double.class),
             row.getObject("longitude", Double.class), row.getInt("sla_hours"));
-        return new Assignment(row.getLong("order_id"), plan, row.getLong("revision"), row.getLong("created_at"));
+        return new Assignment(row.getLong("order_id"), plan, row.getLong("revision"), row.getLong("created_at"),
+            row.getString("correction_reason"));
     }
 }

@@ -112,6 +112,17 @@ public class OrderService {
         return toResponse(repository.save(order));
     }
 
+    void reopenForCorrection(long id) {
+        WorkOrder order = requireOrder(id);
+        if (order.getStage() != Stage.DONE) {
+            throw new OrderRuleException("Solo se puede devolver una orden en revisión");
+        }
+        order.setStage(Stage.ACTIVE);
+        order.setCustomerConfirmed(false);
+        order.setCustomer("");
+        order.setFeedback("");
+    }
+
     private WorkOrder requireOrder(Long id) {
         return repository.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
     }
